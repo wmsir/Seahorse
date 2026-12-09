@@ -350,9 +350,21 @@
 
               <div class="terms-footer">
                 注册或登录即代表阅读并同意
-                <a href="/terms" target="_blank" rel="noopener">《服务条款》</a>
+                <button
+                  type="button"
+                  class="terms-link-btn"
+                  @click="openLegalDialog('terms')"
+                >
+                  《服务条款》
+                </button>
                 与
-                <a href="/privacy" target="_blank" rel="noopener">《隐私政策》</a>
+                <button
+                  type="button"
+                  class="terms-link-btn"
+                  @click="openLegalDialog('privacy')"
+                >
+                  《隐私政策》
+                </button>
               </div>
             </el-form>
           </el-tab-pane>
@@ -528,6 +540,12 @@
         </div>
       </el-form>
     </el-dialog>
+
+    <!-- 内置隐私政策与服务条款阅读弹窗（零外跳） -->
+    <LegalDocsDialog
+      v-model="legalDialogVisible"
+      :initial-tab="legalDialogTab"
+    />
   </div>
 </template>
 
@@ -558,6 +576,7 @@ import {
   LOCAL_DEV_API_BASE
 } from '../utils/systemConfig'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import LegalDocsDialog, { type SeahorseLegalTab } from '../components/LegalDocsDialog.vue'
 
 const router = useRouter()
 const systemData = useSystemDataStore()
@@ -565,6 +584,14 @@ const storeConfig = useStoreConfig()
 const activeTab = ref('login')
 const loading = ref(false)
 const regLoading = ref(false)
+
+// 内置隐私政策与服务条款弹窗状态
+const legalDialogVisible = ref(false)
+const legalDialogTab = ref<SeahorseLegalTab>('privacy')
+const openLegalDialog = (tab: SeahorseLegalTab) => {
+  legalDialogTab.value = tab
+  legalDialogVisible.value = true
+}
 
 // Tauri 桌面客户端连接节点配置状态
 const isDesktopMode = ref(isDesktopTauriEnv())
@@ -2287,12 +2314,19 @@ const quickLogin = async (uname: string) => {
   margin-top: 14px;
 }
 
-.terms-footer a {
+.terms-footer a,
+.terms-footer .terms-link-btn {
   color: #0284c7;
   text-decoration: none;
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  cursor: pointer;
 }
 
-.terms-footer a:hover {
+.terms-footer a:hover,
+.terms-footer .terms-link-btn:hover {
   text-decoration: underline;
 }
 

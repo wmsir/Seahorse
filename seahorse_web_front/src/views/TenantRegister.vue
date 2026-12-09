@@ -281,9 +281,21 @@
                 <div class="agreement-row">
                   <el-checkbox v-model="agreeTerms">
                     我已阅读并完全同意
-                    <a href="javascript:void(0)" class="link-text">《海马SaaS服务条款》</a>
+                    <button
+                      type="button"
+                      class="link-text link-text-btn"
+                      @click.stop.prevent="openLegalDialog('terms')"
+                    >
+                      《海马SaaS服务条款》
+                    </button>
                     与
-                    <a href="javascript:void(0)" class="link-text">《租户入驻及隐私协议》</a>
+                    <button
+                      type="button"
+                      class="link-text link-text-btn"
+                      @click.stop.prevent="openLegalDialog('privacy')"
+                    >
+                      《租户入驻及隐私协议》
+                    </button>
                   </el-checkbox>
                 </div>
 
@@ -318,6 +330,12 @@
         <div class="tr-f-copy">© 2026 海马智慧门店管理操作系统 Seahorse Store OS. All Rights Reserved.</div>
       </div>
     </div>
+
+    <!-- 内置隐私政策与服务条款阅读弹窗（零外跳） -->
+    <LegalDocsDialog
+      v-model="legalDialogVisible"
+      :initial-tab="legalDialogTab"
+    />
   </div>
 </template>
 
@@ -328,11 +346,20 @@ import { registerMerchantApi, loginApi } from '../api'
 import { useSystemDataStore } from '../stores/systemDataStore'
 import { useStoreConfig } from '../stores/store'
 import { ElMessage } from 'element-plus'
+import LegalDocsDialog, { type SeahorseLegalTab } from '../components/LegalDocsDialog.vue'
 
 const route = useRoute()
 const router = useRouter()
 const systemData = useSystemDataStore()
 const storeConfig = useStoreConfig()
+
+// 内置服务条款与隐私协议弹窗状态
+const legalDialogVisible = ref(false)
+const legalDialogTab = ref<SeahorseLegalTab>('terms')
+const openLegalDialog = (tab: SeahorseLegalTab) => {
+  legalDialogTab.value = tab
+  legalDialogVisible.value = true
+}
 
 // 接收 URL 查询参数
 const currentPlanCode = ref<string>('FLAGSHIP')
@@ -1025,6 +1052,14 @@ const handleEnterDashboard = async () => {
 .link-text {
   color: #0284c7;
   text-decoration: none;
+}
+
+.link-text-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  cursor: pointer;
 }
 
 .link-text:hover {

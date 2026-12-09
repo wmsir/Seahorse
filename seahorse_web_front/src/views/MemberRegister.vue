@@ -189,7 +189,16 @@
             </el-form-item>
 
             <div class="agreement-box">
-              <el-checkbox v-model="memberForm.agree">已阅读并同意《会员服务章程与隐私保障协议》</el-checkbox>
+              <el-checkbox v-model="memberForm.agree">
+                已阅读并同意
+                <button
+                  type="button"
+                  class="member-legal-btn"
+                  @click.stop.prevent="openLegalDialog('member')"
+                >
+                  《会员服务章程与隐私保障协议》
+                </button>
+              </el-checkbox>
             </div>
 
             <el-button
@@ -298,6 +307,12 @@
         </div>
       </template>
     </el-dialog>
+
+    <!-- 内置会员服务章程与隐私保障协议弹窗（零外跳） -->
+    <LegalDocsDialog
+      v-model="legalDialogVisible"
+      :initial-tab="legalDialogTab"
+    />
   </div>
 </template>
 
@@ -313,11 +328,20 @@ import {
   getStoreRegisterConfigApi
 } from '../api'
 import { ElMessage } from 'element-plus'
+import LegalDocsDialog, { type SeahorseLegalTab } from '../components/LegalDocsDialog.vue'
 
 const route = useRoute()
 const router = useRouter()
 const systemData = useSystemDataStore()
 const storeConfig = useStoreConfig()
+
+// 内置会员服务章程与隐私保障协议弹窗状态
+const legalDialogVisible = ref(false)
+const legalDialogTab = ref<SeahorseLegalTab>('member')
+const openLegalDialog = (tab: SeahorseLegalTab) => {
+  legalDialogTab.value = tab
+  legalDialogVisible.value = true
+}
 
 const targetStoreId = ref<string>('S001')
 const remoteStoreInfo = ref<any>(null)
@@ -942,6 +966,19 @@ const handleGoMemberPortal = () => {
 .agreement-box {
   margin: 16px 0 20px 0;
   font-size: 12px;
+}
+
+.member-legal-btn {
+  color: #0284c7;
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  cursor: pointer;
+}
+
+.member-legal-btn:hover {
+  text-decoration: underline;
 }
 
 .submit-btn {
