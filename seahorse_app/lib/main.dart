@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'core/network/server_config.dart';
+import 'core/network/fwpt_telemetry_service.dart';
 import 'core/storage/local_storage.dart';
 import 'app.dart';
 
@@ -31,5 +32,6 @@ void main() async {
     await LocalStorage.setString('seahorse_server_url', ServerConfig.defaultRemoteUrl);
   }
 
+  FwptTelemetryService.start();
   runApp(const SeahorseApp());
 }

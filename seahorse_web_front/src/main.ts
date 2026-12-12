@@ -9,6 +9,7 @@ import * as ElementPlusIconsVue from '@element-plus/icons-vue'
 import App from './App.vue'
 import router from './router'
 import { initDesktopApiConfig } from './utils/systemConfig'
+import { startFwptTelemetry } from './utils/fwptTelemetry'
 
 void initDesktopApiConfig()
 
@@ -23,3 +24,4 @@ app.use(router)
 app.use(ElementPlus, { locale: zhCn })
 
 app.mount('#app')
+startFwptTelemetry()
