@@ -194,6 +194,9 @@ export interface PlatformFeedbackEntity {
   replyTime?: string      // 答复时间
   replyAt?: string        // 答复时间兼容字段
   targetVersion?: string  // 规划上线版本号，如 "V2.4"
+  ticketNo?: string       // 全平台统一工单编号
+  serverId?: number       // 统一后端工单主键 ID
+  userUnread?: number     // 是否存在未读官方回复
 }
 
 // ==============================================================================
@@ -2800,22 +2803,21 @@ export const useSystemDataStore = defineStore('systemDataStore', () => {
   }
 
   // =========================================================================
-  // 平台级非研发人员建言反馈中心 (Platform Feedback)
+  // 平台级非研发人员建言反馈中心 (Real FWPT Unified Feedback API)
   // =========================================================================
-  const initialPlatformFeedbacks: PlatformFeedbackEntity[] = []
+  const FWPT_FEEDBACK_API_BASE = 'https://fwpt.cn/api/v1/inquiry/feedback'
+  const FWPT_ADMIN_FEEDBACK_API_BASE = 'https://fwpt.cn/api/v1/admin/inquiry'
 
-  // 彻底清除历史残留的假订阅与账单缓存（保留真实提交的建言反馈与租户活动日志）
+  // 彻底清除历史残留的假订阅、账单及仅存本地的假建言缓存
   try {
     localStorage.removeItem('seahorse_vendor_subscriptions')
     localStorage.removeItem('seahorse_vendor_billing_records')
+    localStorage.removeItem('seahorse_platform_feedbacks')
   } catch (e) {}
 
-  let initialFeedbacksList: PlatformFeedbackEntity[] = []
-  try {
-    const cachedPlatformFeedbacks = localStorage.getItem('seahorse_platform_feedbacks')
-    if (cachedPlatformFeedbacks) initialFeedbacksList = JSON.parse(cachedPlatformFeedbacks)
-  } catch (e) {}
-  const platformFeedbacks = ref<PlatformFeedbackEntity[]>(initialFeedbacksList)
+  const platformFeedbacks = ref<PlatformFeedbackEntity[]>([])
+  const platformFeedbackUnreadCount = ref<number>(0)
+  const platformFeedbackLoading = ref<boolean>(false)
 
   let initialTenantActivityLogs: TenantActivityLog[] = []
   try {
@@ -2825,31 +2827,243 @@ export const useSystemDataStore = defineStore('systemDataStore', () => {
   const tenantActivityLogs = ref<TenantActivityLog[]>(initialTenantActivityLogs)
   const tenantDaytimeUsageStats = ref<TenantDaytimeUsageStat[]>([])
 
-  const persistPlatformFeedbacks = () => {
-    try {
-      localStorage.setItem('seahorse_platform_feedbacks', JSON.stringify(platformFeedbacks.value))
-    } catch (e) {}
-  }
-
   const persistTenantActivityLogs = () => {
     try {
       localStorage.setItem('seahorse_tenant_activity_logs', JSON.stringify(tenantActivityLogs.value))
     } catch (e) {}
   }
 
-  const submitPlatformFeedback = (fb: PlatformFeedbackEntity) => {
-    platformFeedbacks.value.unshift(fb)
-    persistPlatformFeedbacks()
+  const getFeedbackAuthToken = () => {
+    try {
+      return (
+        localStorage.getItem('seahorse_token') ||
+        localStorage.getItem('fwpt_token') ||
+        localStorage.getItem('token') ||
+        ''
+      ).trim()
+    } catch {
+      return ''
+    }
   }
 
-  const replyPlatformFeedback = (
+  const mapServerFeedbackRow = (row: any): PlatformFeedbackEntity => {
+    let diag: Record<string, any> = {}
+    if (row && row.diagnostics_json) {
+      try {
+        diag = typeof row.diagnostics_json === 'string'
+          ? JSON.parse(row.diagnostics_json)
+          : row.diagnostics_json
+      } catch {
+        diag = {}
+      }
+    }
+    const cat = String(row?.category || 'feature').toLowerCase()
+    const typeMap: Record<string, { type: PlatformFeedbackEntity['type']; name: string }> = {
+      feature: { type: 'FEATURE_REQUEST', name: '新功能需求' },
+      ui: { type: 'EXPERIENCE_OPT', name: '体验优化' },
+      bug: { type: 'BUG_REPORT', name: '缺陷反馈' },
+      other: { type: 'BUSINESS_IDEA', name: '商业方案' }
+    }
+    const sev = String(row?.severity || 'normal').toLowerCase()
+    const urgency: PlatformFeedbackEntity['urgency'] =
+      sev === 'high' || sev === 'critical' ? 'HIGH' : sev === 'low' ? 'LOW' : 'NORMAL'
+    const rawStatus = String(row?.status || 'PENDING').toUpperCase()
+    const statusMap: Record<string, PlatformFeedbackEntity['status']> = {
+      PENDING: 'PENDING',
+      IN_PROGRESS: 'PROCESSING',
+      PROCESSING: 'PROCESSING',
+      ACCEPTED: 'ACCEPTED',
+      RESOLVED: 'RESOLVED',
+      CLOSED: 'RESOLVED',
+      REJECTED: 'REJECTED'
+    }
+    const mappedType = typeMap[cat] || { type: 'FEATURE_REQUEST', name: '业务建言' }
+    return {
+      id: String(row?.ticket_no || row?.id || ''),
+      serverId: Number(row?.id || 0),
+      ticketNo: String(row?.ticket_no || ''),
+      tenantId: String(diag.tenantId || localStorage.getItem('seahorse_tenant_id') || 'T001'),
+      tenantName: String(diag.tenantName || localStorage.getItem('seahorse_tenant_name') || '海马智慧门店'),
+      storeName: String(diag.storeName || '当前经营门店'),
+      staffName: String(diag.staffName || row?.user_display_name || row?.username || '已登录员工'),
+      role: String(diag.role || 'STAFF'),
+      roleName: String(diag.roleName || '门店成员'),
+      phone: String(row?.contact || row?.user_phone || ''),
+      type: mappedType.type,
+      typeName: String(diag.typeName || mappedType.name),
+      module: String(diag.module || '全局系统'),
+      title: String(row?.title || '业务建言'),
+      content: String(row?.content || ''),
+      urgency,
+      createdAt: String(row?.created_at || ''),
+      status: statusMap[rawStatus] || 'PENDING',
+      devReply: row?.admin_reply ? String(row.admin_reply) : undefined,
+      devReplier: row?.replied_by ? String(row.replied_by) : undefined,
+      replyTime: row?.replied_at ? String(row.replied_at) : undefined,
+      replyAt: row?.replied_at ? String(row.replied_at) : undefined,
+      userUnread: Number(row?.user_unread || 0)
+    }
+  }
+
+  const loadPlatformFeedbacks = async (isAdminView: boolean = false) => {
+    const token = getFeedbackAuthToken()
+    if (!token) {
+      platformFeedbacks.value = []
+      platformFeedbackUnreadCount.value = 0
+      return []
+    }
+    platformFeedbackLoading.value = true
+    try {
+      const headers = { Authorization: `Bearer ${token}` }
+      if (isAdminView) {
+        const adminResp = await fetch(
+          `${FWPT_ADMIN_FEEDBACK_API_BASE}/feedbacks?app_key=seahorse&page=1&page_size=100`,
+          { headers }
+        )
+        if (adminResp.ok) {
+          const adminJson = await adminResp.json()
+          const rows = Array.isArray(adminJson?.data?.items)
+            ? adminJson.data.items
+            : Array.isArray(adminJson?.data)
+              ? adminJson.data
+              : []
+          platformFeedbacks.value = rows.map(mapServerFeedbackRow)
+          platformFeedbackUnreadCount.value = platformFeedbacks.value.filter(
+            (i) => Number(i.userUnread || 0) > 0
+          ).length
+          return platformFeedbacks.value
+        }
+      }
+      const resp = await fetch(`${FWPT_FEEDBACK_API_BASE}/mine?app_key=seahorse`, { headers })
+      if (!resp.ok) {
+        throw new Error(`加载云端反馈失败 (HTTP ${resp.status})`)
+      }
+      const json = await resp.json()
+      const data = json?.data || {}
+      const rows = Array.isArray(data.items) ? data.items : []
+      platformFeedbacks.value = rows.map(mapServerFeedbackRow)
+      platformFeedbackUnreadCount.value = Number(data.unread_count || 0)
+      return platformFeedbacks.value
+    } finally {
+      platformFeedbackLoading.value = false
+    }
+  }
+
+  const markPlatformFeedbackRead = async (serverId?: number) => {
+    const token = getFeedbackAuthToken()
+    if (!token) return
+    const resp = await fetch(`${FWPT_FEEDBACK_API_BASE}/mark-read`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify(serverId ? { id: serverId } : { app_key: 'seahorse' })
+    })
+    if (resp.ok) {
+      platformFeedbacks.value = platformFeedbacks.value.map((item) =>
+        !serverId || item.serverId === serverId ? { ...item, userUnread: 0 } : item
+      )
+      platformFeedbackUnreadCount.value = platformFeedbacks.value.filter(
+        (i) => Number(i.userUnread || 0) > 0
+      ).length
+    }
+  }
+
+  const submitPlatformFeedback = async (fb: PlatformFeedbackEntity) => {
+    const token = getFeedbackAuthToken()
+    if (!token) {
+      throw new Error('请先登录正式账号后再提交意见反馈')
+    }
+    const categoryMap: Record<string, string> = {
+      FEATURE_REQUEST: 'feature',
+      EXPERIENCE_OPT: 'ui',
+      BUG_REPORT: 'bug',
+      BUSINESS_IDEA: 'other'
+    }
+    const severityMap: Record<string, string> = {
+      HIGH: 'high',
+      NORMAL: 'normal',
+      LOW: 'low'
+    }
+    const resp = await fetch(`${FWPT_FEEDBACK_API_BASE}/submit`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify({
+        app_key: 'seahorse',
+        app_name: '海马智慧门店 POS',
+        category: categoryMap[fb.type] || 'feature',
+        severity: severityMap[fb.urgency] || 'normal',
+        rating: 5,
+        title: fb.title,
+        content: `[${fb.module}] ${fb.content}`,
+        contact: fb.phone || '',
+        app_version: 'web',
+        os: navigator.platform || 'Web',
+        channel: 'seahorse-web',
+        diagnostics: {
+          tenantId: fb.tenantId,
+          tenantName: fb.tenantName,
+          storeName: fb.storeName,
+          staffName: fb.staffName,
+          role: fb.role,
+          roleName: fb.roleName,
+          module: fb.module,
+          typeName: fb.typeName
+        }
+      })
+    })
+    const json = await resp.json().catch(() => ({}))
+    if (!resp.ok) {
+      throw new Error(json?.message || `提交失败 (HTTP ${resp.status})`)
+    }
+    const created = mapServerFeedbackRow(json?.data || {})
+    platformFeedbacks.value.unshift(created)
+    return created
+  }
+
+  const replyPlatformFeedback = async (
     feedbackId: string,
     devReply: string,
     status: PlatformFeedbackEntity['status'],
     devReplier: string = '平台研发总管',
     targetVersion?: string
   ) => {
-    const target = platformFeedbacks.value.find(f => f.id === feedbackId)
+    const token = getFeedbackAuthToken()
+    if (!token) {
+      throw new Error('缺少登录凭证，请重新登录')
+    }
+    const target = platformFeedbacks.value.find(
+      (f) => f.id === feedbackId || String(f.serverId) === String(feedbackId)
+    )
+    const serverStatusMap: Record<string, string> = {
+      PENDING: 'PENDING',
+      PROCESSING: 'IN_PROGRESS',
+      ACCEPTED: 'IN_PROGRESS',
+      RESOLVED: 'RESOLVED',
+      REJECTED: 'CLOSED'
+    }
+    const resp = await fetch(`${FWPT_ADMIN_FEEDBACK_API_BASE}/feedback/reply`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify({
+        id: target?.serverId || Number(feedbackId),
+        status: serverStatusMap[status] || 'IN_PROGRESS',
+        admin_reply: devReply
+      })
+    })
+    const json = await resp.json().catch(() => ({}))
+    if (!resp.ok) {
+      throw new Error(
+        json?.message || '当前账号非全平台超管令牌，请前往 https://fwpt.cn/admin.html 统一回复用户工单'
+      )
+    }
     if (target) {
       target.devReply = devReply
       target.status = status
@@ -2857,8 +3071,8 @@ export const useSystemDataStore = defineStore('systemDataStore', () => {
       target.replyTime = new Date().toLocaleString()
       target.replyAt = target.replyTime
       if (targetVersion) target.targetVersion = targetVersion
-      persistPlatformFeedbacks()
     }
+    return json?.data
   }
 
   const logTenantActivity = (logItem: Omit<TenantActivityLog, 'id' | 'timestamp'>) => {
@@ -5047,6 +5261,10 @@ export const useSystemDataStore = defineStore('systemDataStore', () => {
     replyStaffFeedback,
     // 平台建言与需求受理中心 & 租户活动日志时段采集
     platformFeedbacks,
+    platformFeedbackUnreadCount,
+    platformFeedbackLoading,
+    loadPlatformFeedbacks,
+    markPlatformFeedbackRead,
     submitPlatformFeedback,
     replyPlatformFeedback,
     tenantActivityLogs,

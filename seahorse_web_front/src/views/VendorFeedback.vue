@@ -16,10 +16,16 @@
           </p>
         </div>
       </div>
-      <div class="hero-right-actions">
+      <div class="hero-right-actions" style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
         <el-tag type="success" size="large" effect="light">
-          📬 共受理 {{ systemData.platformFeedbacks.length }} 条业务一线建言
+          📬 共受理 {{ systemData.platformFeedbacks.length }} 条云端业务建言
         </el-tag>
+        <el-button size="small" :loading="systemData.platformFeedbackLoading" @click="reloadCloudFeedbacks">
+          🔄 刷新云端工单
+        </el-button>
+        <el-button size="small" type="primary" plain @click="openFwptAdminPortal">
+          🌐 前往 FWPT 全平台超管工单台
+        </el-button>
       </div>
     </div>
 
@@ -187,7 +193,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useSystemDataStore } from '@/stores/systemDataStore'
 import { ElMessage } from 'element-plus'
 import {
@@ -197,6 +203,22 @@ import {
 } from '@element-plus/icons-vue'
 
 const systemData = useSystemDataStore()
+
+const reloadCloudFeedbacks = async () => {
+  try {
+    await systemData.loadPlatformFeedbacks(true)
+  } catch (e: any) {
+    ElMessage.warning(e?.message || '同步云端工单失败')
+  }
+}
+
+const openFwptAdminPortal = () => {
+  window.open('https://fwpt.cn/admin.html', '_blank', 'noopener,noreferrer')
+}
+
+onMounted(() => {
+  reloadCloudFeedbacks()
+})
 
 const filterStatus = ref('ALL')
 const searchQuery = ref('')
@@ -256,12 +278,12 @@ const handleConfirmReply = async () => {
   }
   submittingReply.value = true
   try {
-    systemData.replyPlatformFeedback(
+    await systemData.replyPlatformFeedback(
       activeFeedback.value.id,
       replyForm.value.reply.trim(),
       replyForm.value.status
     )
-    ElMessage.success('🎉 官方答复已成功发送！一线提报员工将在工作台接收到更新提醒')
+    ElMessage.success('🎉 官方答复已同步至 FWPT 云端工单库，一线提报员工将实时收到未读回复提醒！')
     replyModalVisible.value = false
   } catch (e: any) {
     ElMessage.error(e.message || '答复失败')

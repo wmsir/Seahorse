@@ -235,18 +235,24 @@
           </button>
         </div>
 
-        <!-- 非系统研发人员向平台研发提建议入口 -->
-        <el-button
+        <!-- 非系统研发人员向平台研发提建议入口（带未读官方回复提醒） -->
+        <el-badge
           v-if="!isPlatformDeveloper"
-          type="primary"
-          plain
-          round
-          size="small"
-          class="feedback-trigger-btn"
-          @click="openPlatformFeedbackModal"
+          :value="systemData.platformFeedbackUnreadCount"
+          :hidden="systemData.platformFeedbackUnreadCount <= 0"
+          :max="99"
         >
-          💡 提建议/向系统反馈
-        </el-button>
+          <el-button
+            type="primary"
+            plain
+            round
+            size="small"
+            class="feedback-trigger-btn"
+            @click="openPlatformFeedbackModal"
+          >
+            💡 提建议/向系统反馈
+          </el-button>
+        </el-badge>
 
         <!-- 租户云存储与接口用量快捷胶囊徽标 (点击开启动态扩容与充值中心) -->
         <div
@@ -773,88 +779,154 @@
       </template>
     </el-dialog>
 
-    <!-- 全平台非研发人员向研发团队提需求/建议对话框 -->
+    <!-- 全平台非研发人员向研发团队提需求/建议与查看官方回复对话框 -->
     <el-dialog
       v-model="feedbackModalVisible"
-      title="💡 向海马智慧门店系统研发团队提需求与建言"
-      width="650px"
+      title="💡 意见反馈与官方回复中心（海马智慧门店）"
+      width="680px"
       destroy-on-close
       class="custom-feedback-dialog"
     >
-      <div class="feedback-modal-intro">
-        <el-alert
-          title="您的声音直达研发！欢迎租户老板、店长、前台、技师等所有非技术一线人员提出功能诉求、操作槽点或界面建议，我们将由产品架构团队直接评审并纳入迭代排期。"
-          type="success"
-          :closable="false"
-          show-icon
-        />
-      </div>
+      <el-tabs v-model="feedbackActiveTab" @tab-change="handleFeedbackTabChange">
+        <el-tab-pane label="✍️ 提交新建议" name="submit">
+          <div class="feedback-modal-intro">
+            <el-alert
+              title="实名云端直达研发！提交后自动生成工单号并同步至 FWPT 官方客服中心，您可随时在右侧「我的反馈与官方回复」查看处理进度与官方答复。"
+              type="success"
+              :closable="false"
+              show-icon
+            />
+          </div>
 
-      <el-form :model="feedbackForm" :rules="feedbackRules" ref="feedbackFormRef" label-position="top" style="margin-top: 16px;">
-        <el-row :gutter="16">
-          <el-col :span="12">
-            <el-form-item label="建议类型" prop="type">
-              <el-select v-model="feedbackForm.type" style="width: 100%;">
-                <el-option label="✨ 新功能诉求 (期望增加某业务功能)" value="FEATURE_REQUEST" />
-                <el-option label="🎨 交互与视觉体验优化 (不好用/想变美)" value="EXPERIENCE_OPT" />
-                <el-option label="🐛 缺陷/异常反馈 (发现系统Bug)" value="BUG_REPORT" />
-                <el-option label="💡 商业模式与创新方案" value="BUSINESS_IDEA" />
-              </el-select>
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item label="所属功能模块" prop="module">
-              <el-select v-model="feedbackForm.module" style="width: 100%;">
-                <el-option label="门店前台 (空间/工位/预约)" value="门店前台" />
-                <el-option label="客源营销 (会员/卡包/商城)" value="客源营销" />
-                <el-option label="收银结算 (开单/买单/储值核销)" value="收银结算" />
-                <el-option label="规章制度与协同 (签字/公告)" value="规章协同" />
-                <el-option label="货品物资 (商品/库存/BOM)" value="货品物资" />
-                <el-option label="财务报表 (账本/利润/核算)" value="财务核算" />
-                <el-option label="店务人事 (员工/排班/提成)" value="店务人事" />
-                <el-option label="全局系统操作体验" value="系统体验" />
-              </el-select>
-            </el-form-item>
-          </el-col>
-        </el-row>
+          <el-form :model="feedbackForm" :rules="feedbackRules" ref="feedbackFormRef" label-position="top" style="margin-top: 16px;">
+            <el-row :gutter="16">
+              <el-col :span="12">
+                <el-form-item label="建议类型" prop="type">
+                  <el-select v-model="feedbackForm.type" style="width: 100%;">
+                    <el-option label="✨ 新功能诉求 (期望增加某业务功能)" value="FEATURE_REQUEST" />
+                    <el-option label="🎨 交互与视觉体验优化 (不好用/想变美)" value="EXPERIENCE_OPT" />
+                    <el-option label="🐛 缺陷/异常反馈 (发现系统Bug)" value="BUG_REPORT" />
+                    <el-option label="💡 商业模式与创新方案" value="BUSINESS_IDEA" />
+                  </el-select>
+                </el-form-item>
+              </el-col>
+              <el-col :span="12">
+                <el-form-item label="所属功能模块" prop="module">
+                  <el-select v-model="feedbackForm.module" style="width: 100%;">
+                    <el-option label="门店前台 (空间/工位/预约)" value="门店前台" />
+                    <el-option label="客源营销 (会员/卡包/商城)" value="客源营销" />
+                    <el-option label="收银结算 (开单/买单/储值核销)" value="收银结算" />
+                    <el-option label="规章制度与协同 (签字/公告)" value="规章协同" />
+                    <el-option label="货品物资 (商品/库存/BOM)" value="货品物资" />
+                    <el-option label="财务报表 (账本/利润/核算)" value="财务核算" />
+                    <el-option label="店务人事 (员工/排班/提成)" value="店务人事" />
+                    <el-option label="全局系统操作体验" value="系统体验" />
+                  </el-select>
+                </el-form-item>
+              </el-col>
+            </el-row>
 
-        <el-form-item label="建议/需求标题" prop="title">
-          <el-input v-model="feedbackForm.title" placeholder="请用一句简明的话概括您的需求或建议" maxlength="60" show-word-limit />
-        </el-form-item>
-
-        <el-form-item label="详细业务场景与期望效果" prop="content">
-          <el-input
-            v-model="feedbackForm.content"
-            type="textarea"
-            :rows="5"
-            placeholder="请详细描述您在日常经营使用中的痛点、具体业务场景以及期望系统如何改进（例如：在哪个操作步骤、希望怎么点更顺手、希望增加什么字段等）..."
-            maxlength="600"
-            show-word-limit
-          />
-        </el-form-item>
-
-        <el-row :gutter="16">
-          <el-col :span="12">
-            <el-form-item label="期望实现紧迫度">
-              <el-radio-group v-model="feedbackForm.urgency">
-                <el-radio label="LOW">日常优化</el-radio>
-                <el-radio label="NORMAL">较为期望</el-radio>
-                <el-radio label="HIGH">急需/影响日常</el-radio>
-              </el-radio-group>
+            <el-form-item label="建议/需求标题" prop="title">
+              <el-input v-model="feedbackForm.title" placeholder="请用一句简明的话概括您的需求或建议" maxlength="60" show-word-limit />
             </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item label="您的联系电话 (选填，方便技术团队沟通细节)">
-              <el-input v-model="feedbackForm.phone" placeholder="输入您的手机号" />
+
+            <el-form-item label="详细业务场景与期望效果" prop="content">
+              <el-input
+                v-model="feedbackForm.content"
+                type="textarea"
+                :rows="5"
+                placeholder="请详细描述您在日常经营使用中的痛点、具体业务场景以及期望系统如何改进（例如：在哪个操作步骤、希望怎么点更顺手、希望增加什么字段等）..."
+                maxlength="600"
+                show-word-limit
+              />
             </el-form-item>
-          </el-col>
-        </el-row>
-      </el-form>
+
+            <el-row :gutter="16">
+              <el-col :span="12">
+                <el-form-item label="期望实现紧迫度">
+                  <el-radio-group v-model="feedbackForm.urgency">
+                    <el-radio label="LOW">日常优化</el-radio>
+                    <el-radio label="NORMAL">较为期望</el-radio>
+                    <el-radio label="HIGH">急需/影响日常</el-radio>
+                  </el-radio-group>
+                </el-form-item>
+              </el-col>
+              <el-col :span="12">
+                <el-form-item label="您的联系电话 (选填，方便技术团队沟通细节)">
+                  <el-input v-model="feedbackForm.phone" placeholder="输入您的手机号" />
+                </el-form-item>
+              </el-col>
+            </el-row>
+          </el-form>
+        </el-tab-pane>
+
+        <el-tab-pane name="mine">
+          <template #label>
+            <span>
+              📬 我的反馈与官方回复
+              <el-tag
+                v-if="systemData.platformFeedbackUnreadCount > 0"
+                type="danger"
+                size="small"
+                effect="dark"
+                style="margin-left: 4px;"
+              >
+                {{ systemData.platformFeedbackUnreadCount }} 未读
+              </el-tag>
+            </span>
+          </template>
+          <div style="display: flex; justify-content: flex-end; margin-bottom: 10px;">
+            <el-button size="small" :loading="systemData.platformFeedbackLoading" @click="refreshMyFeedbacks">
+              🔄 刷新工单状态
+            </el-button>
+          </div>
+          <div v-loading="systemData.platformFeedbackLoading" style="max-height: 400px; overflow-y: auto;">
+            <el-empty
+              v-if="systemData.platformFeedbacks.length === 0"
+              description="您尚未提交过反馈工单，点击左侧「提交新建议」即可直达研发团队"
+            />
+            <div
+              v-for="fb in systemData.platformFeedbacks"
+              :key="fb.id"
+              style="border: 1px solid #e5e7eb; border-radius: 8px; padding: 12px 14px; margin-bottom: 12px; background: #fafafa;"
+            >
+              <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px;">
+                <div style="font-weight: 600; color: #1f2937;">
+                  <el-tag size="small" type="info" style="margin-right: 6px;">{{ fb.ticketNo || fb.id }}</el-tag>
+                  {{ fb.title }}
+                </div>
+                <el-tag
+                  size="small"
+                  :type="fb.status === 'RESOLVED' ? 'success' : fb.status === 'REJECTED' ? 'danger' : 'warning'"
+                >
+                  {{ fb.status === 'RESOLVED' ? '已解决' : fb.status === 'PROCESSING' || fb.status === 'ACCEPTED' ? '处理中' : fb.status === 'REJECTED' ? '已关闭' : '待受理' }}
+                </el-tag>
+              </div>
+              <div style="font-size: 13px; color: #4b5563; white-space: pre-wrap; margin-bottom: 8px;">{{ fb.content }}</div>
+              <div style="font-size: 12px; color: #9ca3af;">提交时间：{{ fb.createdAt }}</div>
+              <div
+                v-if="fb.devReply"
+                style="margin-top: 10px; padding: 10px 12px; border-radius: 6px; background: #eff6ff; border-left: 3px solid #2563eb;"
+              >
+                <div style="font-size: 12px; font-weight: 600; color: #1d4ed8; margin-bottom: 4px;">
+                  🛡️ 官方回复（{{ fb.replyTime || '已同步' }}）：
+                </div>
+                <div style="font-size: 13px; color: #1e3a8a; white-space: pre-wrap;">{{ fb.devReply }}</div>
+              </div>
+            </div>
+          </div>
+        </el-tab-pane>
+      </el-tabs>
 
       <template #footer>
         <span class="dialog-footer">
-          <el-button @click="feedbackModalVisible = false">取消</el-button>
-          <el-button type="primary" :loading="submittingFeedback" @click="handleSubmitPlatformFeedback">
+          <el-button @click="feedbackModalVisible = false">关闭</el-button>
+          <el-button
+            v-if="feedbackActiveTab === 'submit'"
+            type="primary"
+            :loading="submittingFeedback"
+            @click="handleSubmitPlatformFeedback"
+          >
             🚀 提交给系统研发团队
           </el-button>
         </span>
@@ -1711,6 +1783,9 @@ onMounted(() => {
   if (typeof window !== 'undefined') {
     window.addEventListener('seahorse-quota-updated', handleQuotaUpdatedEvent)
   }
+  if (!isPlatformDeveloper.value && localStorage.getItem('seahorse_token')) {
+    systemData.loadPlatformFeedbacks(false).catch(() => {})
+  }
 })
 
 const activeNavPath = computed(() => {
@@ -1813,6 +1888,7 @@ const hasPerm = (code: string) => {
 // 非研发人员向平台研发团队建言反馈表单状态与提交
 // =========================================================================
 const feedbackModalVisible = ref(false)
+const feedbackActiveTab = ref<'submit' | 'mine'>('submit')
 const submittingFeedback = ref(false)
 const feedbackFormRef = ref<any>(null)
 
@@ -1830,7 +1906,24 @@ const feedbackRules = {
   content: [{ required: true, message: '请详细描述具体业务场景与期望效果', trigger: 'blur' }]
 }
 
-const openPlatformFeedbackModal = () => {
+const refreshMyFeedbacks = async () => {
+  try {
+    await systemData.loadPlatformFeedbacks(false)
+    if (feedbackActiveTab.value === 'mine' && systemData.platformFeedbackUnreadCount > 0) {
+      await systemData.markPlatformFeedbackRead()
+    }
+  } catch (e: any) {
+    ElMessage.warning(e?.message || '获取云端工单失败')
+  }
+}
+
+const handleFeedbackTabChange = async (tabName: string | number) => {
+  if (tabName === 'mine') {
+    await refreshMyFeedbacks()
+  }
+}
+
+const openPlatformFeedbackModal = async () => {
   feedbackForm.value = {
     type: 'FEATURE_REQUEST',
     module: '门店前台',
@@ -1839,7 +1932,11 @@ const openPlatformFeedbackModal = () => {
     urgency: 'NORMAL',
     phone: ''
   }
+  feedbackActiveTab.value = systemData.platformFeedbackUnreadCount > 0 ? 'mine' : 'submit'
   feedbackModalVisible.value = true
+  if (feedbackActiveTab.value === 'mine') {
+    await refreshMyFeedbacks()
+  }
 }
 
 const handleSubmitPlatformFeedback = async () => {
@@ -1855,7 +1952,7 @@ const handleSubmitPlatformFeedback = async () => {
         BUSINESS_IDEA: '商业方案'
       }
 
-      systemData.submitPlatformFeedback({
+      const created = await systemData.submitPlatformFeedback({
         id: `PFB-${Date.now().toString().slice(-6)}`,
         tenantId: storeConfig.tenantId || localStorage.getItem('seahorse_tenant_id') || 'T001',
         tenantName: localStorage.getItem('seahorse_tenant_name') || storeConfig.storeName || '海马智慧商业连锁',
@@ -1874,10 +1971,14 @@ const handleSubmitPlatformFeedback = async () => {
         status: 'PENDING'
       })
 
-      ElMessage.success('🎉 您的宝贵建言已直达系统研发团队！感谢您帮助系统变得更好！')
-      feedbackModalVisible.value = false
+      ElMessage.success(
+        `🎉 已实名提交至官方研发中心（工单号：${created.ticketNo || created.id}），可在「我的反馈与官方回复」查看进展！`
+      )
+      feedbackForm.value.title = ''
+      feedbackForm.value.content = ''
+      feedbackActiveTab.value = 'mine'
     } catch (e: any) {
-      ElMessage.error(e.message || '提交失败，请稍后重试')
+      ElMessage.error(e.message || '提交失败，请检查登录状态后重试')
     } finally {
       submittingFeedback.value = false
     }
