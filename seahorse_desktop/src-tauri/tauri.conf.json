@@ -38,6 +38,40 @@
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "windows": {
+      "nsis": {
+        "installerIcon": "icons/icon.ico",
+        "sidebarImage": "nsis/sidebar.bmp",
+        "headerImage": "nsis/header.bmp",
+        "installMode": "currentUser",
+        "languages": [
+          "English",
+          "SimpChinese",
+          "TradChinese",
+          "German",
+          "Japanese",
+          "Hindi",
+          "French",
+          "Russian",
+          "Italian",
+          "PortugueseBR",
+          "Portuguese",
+          "Korean",
+          "Spanish",
+          "Turkish",
+          "Indonesian",
+          "Dutch",
+          "Arabic",
+          "Vietnamese"
+        ],
+        "customLanguageFiles": {
+          "Hindi": "nsis/Hindi.nsh",
+          "Indonesian": "nsis/Indonesian.nsh"
+        },
+        "installerHooks": "windows/hooks.nsh",
+        "displayLanguageSelector": true
+      }
+    }
   }
 }

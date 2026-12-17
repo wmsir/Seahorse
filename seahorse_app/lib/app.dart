@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
 import 'core/theme/app_theme.dart';
+import 'l10n/app_localizations.dart';
 import 'providers/auth_provider.dart';
 import 'providers/store_provider.dart';
 import 'providers/space_provider.dart';
@@ -24,24 +25,32 @@ class SeahorseApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => CashierProvider()),
         ChangeNotifierProvider(create: (_) => MemberProvider()),
       ],
-      child: MaterialApp(
-        title: '海马智慧门店',
-        debugShowCheckedModeBanner: false,
-        theme: AppTheme.lightTheme,
-        darkTheme: AppTheme.darkTheme,
-        themeMode: ThemeMode.system,
-        // 全面启用中文交互与中国地区规范
-        locale: const Locale('zh', 'CN'),
-        supportedLocales: const [
-          Locale('zh', 'CN'),
-          Locale('en', 'US'),
-        ],
-        localizationsDelegates: const [
-          GlobalMaterialLocalizations.delegate,
-          GlobalWidgetsLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
-        ],
-        home: const SplashView(),
+      child: AnimatedBuilder(
+        animation: LocaleController.instance,
+        builder: (context, _) {
+          final l10n = LocaleController.instance;
+          return MaterialApp(
+            title: l10n.t('appName'),
+            debugShowCheckedModeBanner: false,
+            theme: AppTheme.lightTheme,
+            darkTheme: AppTheme.darkTheme,
+            themeMode: ThemeMode.system,
+            locale: l10n.flutterLocale,
+            supportedLocales: LocaleController.flutterLocales,
+            localizationsDelegates: const [
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            builder: (context, child) {
+              return Directionality(
+                textDirection: l10n.textDirection,
+                child: child ?? const SizedBox.shrink(),
+              );
+            },
+            home: const SplashView(),
+          );
+        },
       ),
     );
   }

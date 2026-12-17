@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'core/network/server_config.dart';
 import 'core/network/fwpt_telemetry_service.dart';
 import 'core/storage/local_storage.dart';
+import 'l10n/app_localizations.dart';
 import 'app.dart';
 
 void main() async {
@@ -18,6 +19,7 @@ void main() async {
 
   // 初始化本地持久化存储并彻底清理脏缓存
   await LocalStorage.init();
+  await LocaleController.instance.init();
   await LocalStorage.remove('seahorse_data_mode');
   await LocalStorage.remove('seahorse_appointments_data');
   await LocalStorage.remove('mock_appointments');

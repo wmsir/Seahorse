@@ -3,6 +3,7 @@ import '../../../core/constants/constants.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/server_config.dart';
 import '../../../core/utils/platform_info.dart';
+import '../../../l10n/app_localizations.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../services/sound_service.dart';
 import '../../login/login_view.dart';
@@ -17,6 +18,94 @@ class AccountSettingsTab extends StatelessWidget {
     required this.isSuperAdmin,
     this.onSwitchToAdmin,
   }) : super(key: key);
+
+  Future<void> _showLanguagePicker(BuildContext context) async {
+    final ctrl = LocaleController.instance;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      ),
+      builder: (sheetCtx) {
+        return SafeArea(
+          child: SizedBox(
+            height: MediaQuery.of(sheetCtx).size.height * 0.72,
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.language, color: AppColors.primary, size: 20),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          ctrl.t('languageSection'),
+                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.close, size: 20),
+                        onPressed: () => Navigator.of(sheetCtx).pop(),
+                      ),
+                    ],
+                  ),
+                ),
+                const Divider(height: 1),
+                Expanded(
+                  child: ListView(
+                    children: [
+                      ListTile(
+                        title: Text(ctrl.t('languageFollowSystem')),
+                        subtitle: Text(
+                          LocaleController.nativeNameOf(LocaleController.detectSystemLocale()),
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                        trailing: ctrl.isFollowingSystem
+                            ? const Icon(Icons.check, color: AppColors.primary)
+                            : null,
+                        onTap: () async {
+                          await ctrl.setLocale('auto');
+                          if (!sheetCtx.mounted) return;
+                          Navigator.of(sheetCtx).pop();
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text('${ctrl.t('languageUpdated')}: ${ctrl.currentNativeName}')),
+                            );
+                          }
+                        },
+                      ),
+                      const Divider(height: 1),
+                      ...LocaleController.supportedLocales.map((opt) {
+                        final selected = !ctrl.isFollowingSystem && ctrl.localeCode == opt.code;
+                        return ListTile(
+                          title: Text(opt.nativeName),
+                          trailing: selected
+                              ? const Icon(Icons.check, color: AppColors.primary)
+                              : null,
+                          onTap: () async {
+                            await ctrl.setLocale(opt.code);
+                            if (!sheetCtx.mounted) return;
+                            Navigator.of(sheetCtx).pop();
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text('${ctrl.t('languageUpdated')}: ${opt.nativeName}')),
+                              );
+                            }
+                          },
+                        );
+                      }),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -89,6 +178,48 @@ class AccountSettingsTab extends StatelessWidget {
               ),
             ),
           ],
+
+          // 1.5 界面语言切换（16 语言 / 17 区域原生名称，支持阿拉伯语 RTL 热更新）
+          AnimatedBuilder(
+            animation: LocaleController.instance,
+            builder: (context, _) {
+              final l10n = LocaleController.instance;
+              return Card(
+                margin: const EdgeInsets.only(bottom: 16),
+                elevation: 1.5,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                child: ListTile(
+                  leading: const Icon(Icons.language, color: AppColors.primary),
+                  title: Text(
+                    l10n.t('languageSection'),
+                    style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
+                  ),
+                  subtitle: Text(
+                    l10n.t('languageHint'),
+                    style: const TextStyle(fontSize: 11),
+                  ),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        l10n.isFollowingSystem
+                            ? '${l10n.t('languageFollowSystem')} (${l10n.currentNativeName})'
+                            : l10n.currentNativeName,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.primary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      const Icon(Icons.chevron_right),
+                    ],
+                  ),
+                  onTap: () => _showLanguagePicker(context),
+                ),
+              );
+            },
+          ),
 
           // 2. 当前登录账号信息卡 + 修改密码入口
           Card(

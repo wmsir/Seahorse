@@ -235,6 +235,24 @@
           </button>
         </div>
 
+        <!-- 16 语言 / 17 区域原生名称切换 -->
+        <el-select
+          :model-value="currentLocale"
+          size="small"
+          class="seahorse-lang-select"
+          :aria-label="i18nT('language')"
+          data-i18n-skip
+          @update:model-value="handleSeahorseLocaleChange"
+        >
+          <el-option
+            v-for="item in SUPPORTED_LOCALES"
+            :key="item.code"
+            :label="item.nativeName"
+            :value="item.code"
+            data-i18n-skip
+          />
+        </el-select>
+
         <!-- 非系统研发人员向平台研发提建议入口（带未读官方回复提醒） -->
         <el-badge
           v-if="!isPlatformDeveloper"
@@ -1334,6 +1352,12 @@ import {
 } from '../api'
 import { ElMessage, ElMessageBox, ElNotification, ElButton } from 'element-plus'
 import { isPlatformAdminRole, isTenantBossRole } from '../utils/systemConfig'
+import { SUPPORTED_LOCALES, currentLocale, setLocale, getLocaleNativeName, t as i18nT } from '../i18n'
+
+const handleSeahorseLocaleChange = (next: string) => {
+  const resolved = setLocale(next)
+  ElMessage.success(`${i18nT('languageSwitched')}: ${getLocaleNativeName(resolved)}`)
+}
 
 const router = useRouter()
 const route = useRoute()
