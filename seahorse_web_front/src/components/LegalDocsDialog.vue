@@ -64,7 +64,7 @@ watch(activeTab, () => {
     <div class="legal-meta-bar">
       <span>更新与生效日期：2026 年 12 月 9 日</span>
       <span>·</span>
-      <span>运营主体：FWPT.CN（海马智慧门店团队）</span>
+      <span>运营主体：fwpt.cn（海马智慧门店团队）</span>
       <span>·</span>
       <span>软件内置全文，随时查阅</span>
     </div>
@@ -79,7 +79,7 @@ watch(activeTab, () => {
       <!-- Tab 1: 隐私政策 -->
       <article v-if="activeTab === 'privacy'" class="legal-article">
         <div class="legal-summary-box">
-          <strong>核心隐私承诺：</strong>海马智慧门店（Seahorse Store OS）由 <strong>FWPT.CN</strong> 运营并提供技术支持。我们严格遵循最小必要原则与多租户隔离规范：门店经营与会员档案均经加密隔离存储，端侧摄像头扫码仅在本机实时解码零留存，绝不接入任何第三方商业广告或行为追踪 SDK。
+          <strong>核心隐私承诺：</strong>海马智慧门店（Seahorse Store OS）由 <strong>fwpt.cn</strong> 运营并提供技术支持。我们严格遵循最小必要原则与多租户隔离规范：门店经营与会员档案均经加密隔离存储，端侧摄像头扫码仅在本机实时解码零留存，绝不接入任何第三方商业广告或行为追踪 SDK。
         </div>
 
         <h3>一、我们收集与使用的信息范围（最小必要原则）</h3>
@@ -128,7 +128,7 @@ watch(activeTab, () => {
             <strong>未成年人保护：</strong>本系统主要面向具备完全民事行为能力的门店经营者、员工及成年消费者；未成年人应在监护人陪同与同意下使用会员服务。
           </li>
           <li>
-            <strong>隐私合规联系与响应时效：</strong>如对本声明有任何疑问、投诉、查阅或注销诉求，请联系运营方 <strong>FWPT.CN</strong>（网站备案号：<strong>陕ICP备2026025219号-1</strong>，官方邮箱：<strong>admin@fwpt.cn</strong>）。我们将在收到您的有效请求后 <strong>15 个工作日</strong>内完成核查与回复。
+            <strong>隐私合规联系与响应时效：</strong>如对本声明有任何疑问、投诉、查阅或注销诉求，请联系运营方 <strong>fwpt.cn</strong>（网站备案号：<strong>陕ICP备2026025219号-1</strong>，官方邮箱：<strong>admin@fwpt.cn</strong>）。我们将在收到您的有效请求后 <strong>15 个工作日</strong>内完成核查与回复。
           </li>
         </ul>
       </article>
@@ -136,7 +136,7 @@ watch(activeTab, () => {
       <!-- Tab 2: SaaS 服务条款 -->
       <article v-else-if="activeTab === 'terms'" class="legal-article">
         <div class="legal-summary-box">
-          <strong>SaaS 服务核心条款：</strong>欢迎使用由 <strong>FWPT.CN</strong> 提供的海马智慧门店管理系统（Seahorse Store OS）。您注册租户、使用 OneID 登录或实际启用工作台功能，即表示您已阅读并同意遵守本服务条款。
+          <strong>SaaS 服务核心条款：</strong>欢迎使用由 <strong>fwpt.cn</strong> 提供的海马智慧门店管理系统（Seahorse Store OS）。您注册租户、使用 OneID 登录或实际启用工作台功能，即表示您已阅读并同意遵守本服务条款。
         </div>
 
         <h3>一、OneID 统一通行证与租户试用说明</h3>
@@ -151,7 +151,7 @@ watch(activeTab, () => {
 
         <h3>二、商家数据所有权与保密义务</h3>
         <p>
-          您在海马智慧门店中依法录入和产生的所有经营数据（包括但不限于门店资料、商品项目、收银账单、库存台账、会员档案与电子签章规章记录）<strong>均完整归属于您对应的租户商家所有</strong>。FWPT.CN 仅作为云端与软件技术服务商提供稳定运行、安全备份与多租户隔离保障，绝不擅自查看、篡改、出售或将您的商业数据用于与本服务无关的用途。
+          您在海马智慧门店中依法录入和产生的所有经营数据（包括但不限于门店资料、商品项目、收银账单、库存台账、会员档案与电子签章规章记录）<strong>均完整归属于您对应的租户商家所有</strong>。fwpt.cn 仅作为云端与软件技术服务商提供稳定运行、安全备份与多租户隔离保障，绝不擅自查看、篡改、出售或将您的商业数据用于与本服务无关的用途。
         </p>
 
         <h3>三、合法合规经营与账号安全规范</h3>
@@ -168,7 +168,7 @@ watch(activeTab, () => {
 
         <h3>五、条款修订与联系方式</h3>
         <p>
-          本条款如发生实质性修订，我们将通过系统通知或公示渠道提前告知。运营主体：<strong>FWPT.CN（海马智慧门店团队）</strong> · 网站备案号：<strong>陕ICP备2026025219号-1</strong> · 官方客服、合规与商业合作邮箱：<strong>admin@fwpt.cn</strong>。
+          本条款如发生实质性修订，我们将通过系统通知或公示渠道提前告知。运营主体：<strong>fwpt.cn（海马智慧门店团队）</strong> · 网站备案号：<strong>陕ICP备2026025219号-1</strong> · 官方客服、合规与商业合作邮箱：<strong>admin@fwpt.cn</strong>。
         </p>
       </article>
 
@@ -190,7 +190,7 @@ watch(activeTab, () => {
 
         <h3>二、消费与储值权益归属对应开卡门店</h3>
         <p>
-          您的会员身份、储值本金、赠送权益、次卡余量、优惠券及具体线下商品/服务履约，<strong>均直接归属并由您实际开卡及收款的对应门店（或其明确公示支持跨店通用的所属连锁品牌）独立提供和承担责任</strong>。海马智慧门店及 FWPT.CN 仅作为门店数字化收银与会员管理系统提供软件技术支持，不直接截留或支配您的门店消费款项。
+          您的会员身份、储值本金、赠送权益、次卡余量、优惠券及具体线下商品/服务履约，<strong>均直接归属并由您实际开卡及收款的对应门店（或其明确公示支持跨店通用的所属连锁品牌）独立提供和承担责任</strong>。海马智慧门店及 fwpt.cn 仅作为门店数字化收银与会员管理系统提供软件技术支持，不直接截留或支配您的门店消费款项。
         </p>
 
         <h3>三、会员隐私数据严格加密隔离</h3>
@@ -209,7 +209,7 @@ watch(activeTab, () => {
             <strong>查询、更正与退卡注销：</strong>您有权随时向开卡门店查询、更正您的会员档案与余额流水，或依据国家预付卡管理规定及门店公示的合理规则申请退卡结算与注销会员资料。
           </li>
           <li>
-            <strong>客服与申诉途径：</strong>如在消费、余额核对或会员隐私方面遇到疑问，请优先联系开卡门店前台或店长现场核实处理；若需平台协助核查系统记录或反馈隐私合规问题，可邮件联系运营方 <strong>FWPT.CN</strong>（邮箱：<strong>admin@fwpt.cn</strong>，备案号：<strong>陕ICP备2026025219号-1</strong>），我们将在 <strong>15 个工作日</strong>内受理并协助跟进。
+            <strong>客服与申诉途径：</strong>如在消费、余额核对或会员隐私方面遇到疑问，请优先联系开卡门店前台或店长现场核实处理；若需平台协助核查系统记录或反馈隐私合规问题，可邮件联系运营方 <strong>fwpt.cn</strong>（邮箱：<strong>admin@fwpt.cn</strong>，备案号：<strong>陕ICP备2026025219号-1</strong>），我们将在 <strong>15 个工作日</strong>内受理并协助跟进。
           </li>
         </ul>
       </article>
@@ -218,7 +218,7 @@ watch(activeTab, () => {
     <template #footer>
       <div class="legal-dialog-footer">
         <span class="legal-foot-note">
-          FWPT.CN · 海马智慧门店 · 陕ICP备2026025219号-1 · admin@fwpt.cn
+          fwpt.cn · 海马智慧门店 · 陕ICP备2026025219号-1 · admin@fwpt.cn
         </span>
         <el-button type="primary" @click="visible = false">我已阅读并了解</el-button>
       </div>

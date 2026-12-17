@@ -2,7 +2,7 @@
 name = "seahorse_desktop"
 version = "1.0.0"
 description = "海马智慧门店 (Seahorse Store) - 跨平台原生桌面收银与门店履约客户端 (Windows & macOS)"
-authors = ["FWPT Seahorse Team"]
+authors = ["fwpt.cn <admin@fwpt.cn>"]
 edition = "2021"
 build = "build.rs"
 
