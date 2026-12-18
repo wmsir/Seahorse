@@ -67,11 +67,15 @@
         ],
         "customLanguageFiles": {
           "Hindi": "nsis/Hindi.nsh",
-          "Indonesian": "nsis/Indonesian.nsh"
+          "Indonesian": "nsis/Indonesian.nsh",
+          "SimpChinese": "nsis/SimpChinese.nsh",
+          "English": "nsis/English.nsh",
+          "TradChinese": "nsis/TradChinese.nsh"
         },
         "installerHooks": "windows/hooks.nsh",
         "displayLanguageSelector": true
-      }
+      },
+      "allowDowngrades": true
     }
   }
 }
