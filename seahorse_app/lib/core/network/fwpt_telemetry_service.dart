@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:math';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart'
-    show defaultTargetPlatform, kIsWeb, TargetPlatform;
+    show defaultTargetPlatform, kIsWeb;
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Unified FWPT platform fleet telemetry reporter for Seahorse App.
@@ -10,7 +10,7 @@ class FwptTelemetryService {
   static const String _endpoint = 'https://fwpt.cn/api/v1/inquiry/device-ping';
   static const String _deviceIdKey = 'fwpt_device_id';
   static const String _optOutKey = 'fwpt_telemetry_optout';
-  static const String _appVersion = '1.0.0';
+  static const String _appVersion = '1.0.1';
 
   static Timer? _timer;
   static bool _started = false;
@@ -48,36 +48,40 @@ class FwptTelemetryService {
 
   static String _detectOs() {
     if (kIsWeb) return 'web';
-    switch (defaultTargetPlatform) {
-      case TargetPlatform.android:
+    switch (defaultTargetPlatform.name) {
+      case 'android':
         return 'android';
-      case TargetPlatform.iOS:
+      case 'iOS':
         return 'ios';
-      case TargetPlatform.windows:
+      case 'ohos':
+        return 'harmonyos';
+      case 'windows':
         return 'windows';
-      case TargetPlatform.macOS:
+      case 'macOS':
         return 'macos';
-      case TargetPlatform.linux:
+      case 'linux':
         return 'linux';
-      case TargetPlatform.fuchsia:
+      default:
         return 'other';
     }
   }
 
   static String _detectChannel() {
     if (kIsWeb) return 'web';
-    switch (defaultTargetPlatform) {
-      case TargetPlatform.android:
+    switch (defaultTargetPlatform.name) {
+      case 'android':
         return 'android-apk';
-      case TargetPlatform.iOS:
+      case 'iOS':
         return 'ios';
-      case TargetPlatform.windows:
+      case 'ohos':
+        return 'harmonyos-hap';
+      case 'windows':
         return 'desktop-windows';
-      case TargetPlatform.macOS:
+      case 'macOS':
         return 'desktop-macos';
-      case TargetPlatform.linux:
+      case 'linux':
         return 'desktop-linux';
-      case TargetPlatform.fuchsia:
+      default:
         return 'mobile';
     }
   }
