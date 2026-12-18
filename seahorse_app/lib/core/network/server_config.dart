@@ -4,7 +4,7 @@ import 'api_client.dart';
 
 class ServerConfig {
   static const String defaultRemoteUrl = 'https://fwpt.cn/api';
-  static const String fallbackRemoteUrl = 'http://39.97.158.22/api';
+  static const String fallbackRemoteUrl = 'https://fwpt.cn/seahorse/api';
   static const String localDebugUrl = 'http://127.0.0.1:8082/api';
   static const String storageKeyUrl = 'seahorse_server_url';
 
@@ -15,9 +15,9 @@ class ServerConfig {
       'tag': 'SSL加密·全网直通',
     },
     {
-      'title': '官方云端标准通道 (80端口)',
-      'url': 'http://39.97.158.22/api',
-      'tag': '80端口·兼容旧设备',
+      'title': '官方 HTTPS 专属通道 (海马网关)',
+      'url': 'https://fwpt.cn/seahorse/api',
+      'tag': 'SSL加密·专属路由',
     },
     {
       'title': '本地安卓模拟器调试 (8082)',
@@ -43,11 +43,11 @@ class ServerConfig {
   /// 脱敏友好的服务节点名称展示（避免在登录界面直接裸露底层服务器IP）
   static String get displayNodeLabel {
     final u = currentUrl;
+    if (u.contains('fwpt.cn/seahorse/api')) {
+      return '官方云端专属通道 (fwpt.cn/seahorse)';
+    }
     if (u.contains('fwpt.cn')) {
       return '官方云端安全网关 (fwpt.cn)';
-    }
-    if (u.contains('39.97.158.22')) {
-      return '官方云端标准通道 (主节点)';
     }
     return u.replaceAll('https://', '').replaceAll('http://', '');
   }

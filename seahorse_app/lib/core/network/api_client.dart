@@ -8,7 +8,7 @@ class ApiClient {
 
   late Dio dio;
   static const String defaultServerUrl = 'https://fwpt.cn/api';
-  static const String fallbackServerUrl = 'http://39.97.158.22/api';
+  static const String fallbackServerUrl = 'https://fwpt.cn/seahorse/api';
   String baseUrl = defaultServerUrl;
 
   ApiClient._internal() {
@@ -47,7 +47,7 @@ class ApiClient {
         final String deviceDesc = Platform.isAndroid ? 'Android-App' : (Platform.isIOS ? 'iOS-App' : 'MobileApp');
         options.headers['X-Client-Platform'] = platformName;
         options.headers['X-Device-Type'] = deviceDesc;
-        options.headers['User-Agent'] = 'SeahorseApp/1.0 ($platformName)';
+        options.headers['User-Agent'] = 'SeahorseApp/1.0.1 ($platformName)';
 
         return handler.next(options);
       },

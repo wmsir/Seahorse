@@ -474,7 +474,7 @@
                     <el-row :gutter="20">
                       <el-col :span="12">
                         <el-form-item label="租户 API 私钥 (apiclient_key.pem)">
-                          <el-input v-model="paymentForm.route1_individual.wechat.privateKey" type="textarea" :rows="3" placeholder="-----BEGIN PRIVATE KEY-----" />
+                          <el-input v-model="paymentForm.route1_individual.wechat.privateKey" type="textarea" :rows="3" placeholder="请粘贴微信商户平台下载的 apiclient_key.pem 私钥内容" />
                         </el-form-item>
                       </el-col>
                       <el-col :span="12">

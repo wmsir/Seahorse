@@ -40,13 +40,13 @@ public class AuthCenterJwksVerifier {
     private static final long UNKNOWN_KID_COOLDOWN_MS = 15_000L;
 
     @Value("${seahorse.auth-center.jwks-url:https://fwpt.cn/auth/.well-known/jwks.json}")
-    private String jwksUrl;
+    private String jwksUrl = "https://fwpt.cn/auth/.well-known/jwks.json";
 
     @Value("${seahorse.auth-center.issuer:https://fwpt.cn/auth}")
-    private String expectedIssuer;
+    private String expectedIssuer = "https://fwpt.cn/auth";
 
-    @Value("${seahorse.auth-center.allowed-audiences:seahorse-web,seahorse-app,fwpt-all}")
-    private String allowedAudiencesRaw;
+    @Value("${seahorse.auth-center.allowed-audiences:seahorse-web,seahorse-app,seahorse-desktop,fwpt-all}")
+    private String allowedAudiencesRaw = "seahorse-web,seahorse-app,seahorse-desktop,fwpt-all";
 
     private static final HttpClient HTTP = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(2))
@@ -62,8 +62,8 @@ public class AuthCenterJwksVerifier {
         if (!StringUtils.hasText(token)) {
             return null;
         }
-        String[] parts = token.trim().split("\\.");
-        if (parts.length != 3) {
+        String[] parts = token.trim().split("\\.", -1);
+        if (parts.length != 3 || parts[0].isEmpty() || parts[1].isEmpty() || parts[2].isEmpty()) {
             return null;
         }
         try {
@@ -88,6 +88,14 @@ public class AuthCenterJwksVerifier {
                     .build()
                     .parseClaimsJws(token.trim())
                     .getBody();
+            if (claims.getExpiration() == null) {
+                log.debug("AuthCenter RS256 令牌缺少 exp 声明，拒绝验签");
+                return null;
+            }
+            if (!StringUtils.hasText(claims.getSubject())) {
+                log.debug("AuthCenter RS256 令牌缺少 sub 声明，拒绝验签");
+                return null;
+            }
             if (!hasAllowedAudience(claims)) {
                 log.debug("AuthCenter RS256 令牌 aud 校验未通过: aud={}", claims.get("aud"));
                 return null;
@@ -97,6 +105,29 @@ public class AuthCenterJwksVerifier {
             log.debug("AuthCenter RS256 令牌校验未通过: {}", e.getMessage());
             return null;
         }
+    }
+
+    /**
+     * 安全提取令牌中的 legacy_oneid_id 正整数声明（兼容 Number 与十进制字符串形式）
+     */
+    public static Long extractLegacyOneId(Claims claims) {
+        if (claims == null) {
+            return null;
+        }
+        Object raw = claims.get("legacy_oneid_id");
+        if (raw instanceof Number n) {
+            long val = n.longValue();
+            return val > 0L ? val : null;
+        }
+        if (raw instanceof String s && StringUtils.hasText(s)) {
+            try {
+                long val = Long.parseLong(s.trim());
+                return val > 0L ? val : null;
+            } catch (NumberFormatException ignored) {
+                return null;
+            }
+        }
+        return null;
     }
 
     private boolean hasAllowedAudience(Claims claims) {
@@ -182,6 +213,14 @@ public class AuthCenterJwksVerifier {
                 KeyFactory kf = KeyFactory.getInstance("RSA");
                 for (JsonNode k : keysNode) {
                     if (!"RSA".equalsIgnoreCase(k.path("kty").asText(""))) {
+                        continue;
+                    }
+                    String use = k.path("use").asText("");
+                    if (StringUtils.hasText(use) && !"sig".equalsIgnoreCase(use)) {
+                        continue;
+                    }
+                    String alg = k.path("alg").asText("");
+                    if (StringUtils.hasText(alg) && !"RS256".equalsIgnoreCase(alg)) {
                         continue;
                     }
                     String kid = k.path("kid").asText("");

@@ -41,7 +41,7 @@ class AuthService {
         if (isNetworkErr) {
           final candidates = <String>[
             'https://fwpt.cn/api',
-            'http://39.97.158.22/api',
+            'https://fwpt.cn/seahorse/api',
             if (Platform.isAndroid) 'http://10.0.2.2:8082/api',
             'http://127.0.0.1:8082/api',
           ].where((u) => u != _client.baseUrl).toList();

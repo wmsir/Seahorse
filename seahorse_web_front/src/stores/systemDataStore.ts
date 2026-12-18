@@ -701,7 +701,7 @@ const defaultReceiptConfig: ReceiptTemplateConfig = {
   showStoreAddress: true,
   storeAddress: '',
   showQrCode: true,
-  qrCodeText: 'http://fwpt.cn/member/benefits',
+  qrCodeText: 'https://fwpt.cn/seahorse/member-benefits',
   qrCodeHint: '扫码进入会员微商城 / 查看店铺信息与会员专属权益',
 
   // 7. 留存签字联
@@ -788,16 +788,16 @@ export const defaultPaymentConfig: PaymentChannelConfig = {
     legalPerson: '张建华',
     wechat: {
       mchId: '1609823451',
-      apiKeyV3: 'f78a83d76e21b84920c812d4a51e6790',
+      apiKeyV3: '',
       serialNo: '4C98234B98E710283746D298104E982B',
-      privateKey: '-----BEGIN PRIVATE KEY-----\nMIIEvgIBADANBgkqhkiG9w0BAQEFAASCBKgwggSkAgEAAoIBAQC69...\n-----END PRIVATE KEY-----',
-      notifyUrl: 'https://api.seahorse-pos.com/pay/notify/wechat',
+      privateKey: '',
+      notifyUrl: 'https://fwpt.cn/seahorse/api/pay/notify/wechat',
       feeRate: '0.38%'
     },
     alipay: {
       appId: '2021003124567890',
-      appPrivateKey: 'MIIEvgIBADANBgkqhkiG9w0BAQEFAASCBKgwggSkAgEAAoIBAQD72...\n-----END PRIVATE KEY-----',
-      alipayPublicKey: 'MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAx49...',
+      appPrivateKey: '',
+      alipayPublicKey: '',
       signType: 'RSA2',
       gateway: 'https://openapi.alipay.com/gateway.do',
       feeRate: '0.38%'
@@ -808,7 +808,7 @@ export const defaultPaymentConfig: PaymentChannelConfig = {
     providerName: '收钱吧 (持牌聚合支付服务商)',
     subMchId: 'ME1009827364',
     terminalId: 'SQB-POS-882190',
-    serviceProviderKey: 'sqb_sec_99a8b7c6d5e4f3a2b10987654321fedc',
+    serviceProviderKey: '',
     settlementBankCard: '6222 0210 0102 8888 (中国工商银行)',
     dailyLimit: 50000,
     feeRate: '0.38%'
@@ -816,8 +816,8 @@ export const defaultPaymentConfig: PaymentChannelConfig = {
   route3_sandbox: {
     sandboxAppId: '9021000133682914',
     sandboxGateway: 'https://openapi-sandbox.dl.alipaydev.com/gateway.do',
-    sandboxPrivateKey: 'MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC98a...SANDBOX_KEY',
-    sandboxPublicKey: 'MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAu81...SANDBOX_PUB',
+    sandboxPrivateKey: '',
+    sandboxPublicKey: '',
     signType: 'RSA2',
     testBuyerAccount: 'alipay_buyer_sandbox01@sandbox.com',
     testBuyerPassword: '111111',

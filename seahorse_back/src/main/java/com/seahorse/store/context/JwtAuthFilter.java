@@ -33,8 +33,8 @@ public class JwtAuthFilter extends OncePerRequestFilter {
     private static final long ONEID_NEG_TTL_MS = 15_000L;
     private static final int ONEID_CACHE_MAX_SIZE = 2048;
 
-    @org.springframework.beans.factory.annotation.Value("${seahorse.oneid.base-url:http://101.35.100.169:8088}")
-    private String oneIdBaseUrl;
+    @org.springframework.beans.factory.annotation.Value("${seahorse.oneid.base-url:https://fwpt.cn}")
+    private String oneIdBaseUrl = "https://fwpt.cn";
 
     private static final java.net.http.HttpClient ONEID_HTTP = java.net.http.HttpClient.newBuilder()
             .connectTimeout(java.time.Duration.ofSeconds(2))
@@ -154,9 +154,12 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                     ? acClaims.get("name", String.class).trim() : sub;
             java.util.Optional<com.seahorse.store.domain.iam.model.IdentityBinding> bOpt = findBindingCached(sub);
             if (bOpt.isEmpty()) {
-                Object legacyId = acClaims.get("legacy_oneid_id");
-                if (legacyId != null && StringUtils.hasText(legacyId.toString())) {
-                    bOpt = findBindingCached("usr_oneid_" + legacyId.toString().trim());
+                Long legacyId = AuthCenterJwksVerifier.extractLegacyOneId(acClaims);
+                if (legacyId != null) {
+                    bOpt = findBindingCached("usr_oneid_" + legacyId);
+                    if (bOpt.isEmpty()) {
+                        bOpt = findBindingCached(String.valueOf(legacyId));
+                    }
                 }
             }
             if (bOpt.isPresent()) {

@@ -27,10 +27,15 @@ void main() async {
 
   // 初始化默认服务器地址：默认采用 HTTPS 官方安全网关 (https://fwpt.cn/api)
   final existingUrl = LocalStorage.getString('seahorse_server_url');
+  final isCleartextRemote = existingUrl != null &&
+      existingUrl.startsWith('http://') &&
+      !existingUrl.startsWith('http://127.0.0.1') &&
+      !existingUrl.startsWith('http://localhost') &&
+      !existingUrl.startsWith('http://10.0.2.2');
   if (existingUrl == null ||
       existingUrl.isEmpty ||
       existingUrl.contains(':8080') ||
-      existingUrl == 'http://39.97.158.22/api') {
+      isCleartextRemote) {
     await LocalStorage.setString('seahorse_server_url', ServerConfig.defaultRemoteUrl);
   }
 

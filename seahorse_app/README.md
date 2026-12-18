@@ -125,5 +125,5 @@ seahorse_app/
 ## 五、网络连接与多租户通信说明
 
 1. **后端 Spring Boot 联动**：
-   - 生产默认网关 `https://fwpt.cn/api`（双机热备 `http://39.97.158.22/api`），本地联调可在登录页连接设置切换为 `http://127.0.0.1:8082/api`；
+   - 生产默认网关 `https://fwpt.cn/api`（备用 HTTPS 专属路由 `https://fwpt.cn/seahorse/api`），本地联调可在登录页连接设置切换为 `http://127.0.0.1:8082/api`；
    - 请求头自动注入 `Authorization: Bearer <token>`、`X-Tenant-Id: <tenantId>` 与 `X-Store-Id: <storeId>`，实现权限与多租户隔离。
