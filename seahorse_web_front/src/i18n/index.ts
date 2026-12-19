@@ -199,6 +199,17 @@ export function t(key: string): string {
   return bundle.common[key] ?? BUNDLES.en.common[key] ?? BUNDLES['zh-CN'].common[key] ?? key
 }
 
+export function tp(phrase: string): string {
+  const trimmed = phrase.trim()
+  if (!trimmed || currentLocale.value === 'zh-CN') return phrase
+  const bundle = BUNDLES[currentLocale.value] ?? BUNDLES.en
+  const translated = bundle.phrases[trimmed] ?? BUNDLES.en.phrases[trimmed]
+  if (translated && translated !== trimmed) {
+    return phrase.replace(trimmed, translated)
+  }
+  return phrase
+}
+
 export function getLocaleNativeName(locale: string): string {
   const norm = normalizeLocale(locale)
   return SUPPORTED_LOCALES.find((l) => l.code === norm)?.nativeName ?? norm

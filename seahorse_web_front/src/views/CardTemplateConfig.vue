@@ -262,12 +262,12 @@
             </el-form-item>
 
             <el-form-item label="卡面风格">
-              <el-radio-group v-model="cardForm.themeColor" size="small">
-                <el-radio-button label="gold">黑金流光</el-radio-button>
-                <el-radio-button label="black">黑金钻</el-radio-button>
-                <el-radio-button label="blue">深邃蓝</el-radio-button>
-                <el-radio-button label="emerald">翡翠绿</el-radio-button>
-                <el-radio-button label="purple">星空紫</el-radio-button>
+              <el-radio-group v-model="cardForm.themeColor" size="small" data-i18n-skip>
+                <el-radio-button label="gold">{{ tp('黑金流光') }}</el-radio-button>
+                <el-radio-button label="black">{{ tp('黑金钻') }}</el-radio-button>
+                <el-radio-button label="blue">{{ tp('深邃蓝') }}</el-radio-button>
+                <el-radio-button label="emerald">{{ tp('翡翠绿') }}</el-radio-button>
+                <el-radio-button label="purple">{{ tp('星空紫') }}</el-radio-button>
               </el-radio-group>
             </el-form-item>
 
@@ -563,6 +563,7 @@ import { useSystemDataStore, type CardTemplateEntity } from '../stores/systemDat
 import { useStoreConfig } from '../stores/store'
 import { allIndustryPackages } from '../stores/industryPresets'
 import { getCardTemplatesApi, saveCardTemplateApi, deleteCardTemplateApi } from '../api'
+import { tp } from '../i18n'
 
 const systemData = useSystemDataStore()
 const storeConfig = useStoreConfig()
@@ -771,12 +772,12 @@ const getTypeTag = (type: string) => {
 
 const getThemeName = (theme?: string) => {
   switch (theme) {
-    case 'gold': return '黑金流光'
-    case 'black': return '黑金钻'
-    case 'blue': return '深邃蓝'
-    case 'emerald': return '翡翠绿'
-    case 'purple': return '星空紫'
-    default: return '尊享金'
+    case 'gold': return tp('黑金流光')
+    case 'black': return tp('黑金钻')
+    case 'blue': return tp('深邃蓝')
+    case 'emerald': return tp('翡翠绿')
+    case 'purple': return tp('星空紫')
+    default: return tp('尊享金')
   }
 }
 

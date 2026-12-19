@@ -329,6 +329,7 @@ import {
 } from '../api'
 import { ElMessage } from 'element-plus'
 import LegalDocsDialog, { type SeahorseLegalTab } from '../components/LegalDocsDialog.vue'
+import { tp } from '../i18n'
 
 const route = useRoute()
 const router = useRouter()
@@ -620,7 +621,7 @@ const handleSubmitMember = () => {
     return
   }
   if (!memberForm.value.agree) {
-    ElMessage.warning('请阅读并勾选会员服务协议')
+    ElMessage.warning(tp('请阅读并勾选会员服务协议'))
     return
   }
 

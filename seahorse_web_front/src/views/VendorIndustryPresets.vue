@@ -65,7 +65,7 @@
                   <span>{{ row.cardName }}</span>
                   <el-tag :type="getCardThemeTag(row.themeColor)" size="small">{{ getCardTypeName(row.cardType) }}</el-tag>
                 </div>
-                <div style="font-size: 11px; color: #64748b; margin-top: 2px;">卡面配色: {{ row.themeColor || 'gold' }}</div>
+                <div style="font-size: 11px; color: #64748b; margin-top: 2px;">{{ tp('卡面配色') }}: {{ getCardThemeName(row.themeColor) }}</div>
               </template>
             </el-table-column>
             <el-table-column label="卡种分类" width="120" align="center">
@@ -360,12 +360,12 @@
         </el-form-item>
         <el-form-item label="卡面主题风格">
           <el-select v-model="cardForm.themeColor" style="width: 200px;">
-            <el-option label="黑金尊崇 (black)" value="black" />
-            <el-option label="奢华金黄 (gold)" value="gold" />
-            <el-option label="典雅魅紫 (purple)" value="purple" />
-            <el-option label="商务湛蓝 (blue)" value="blue" />
-            <el-option label="清心翠绿 (emerald)" value="emerald" />
-            <el-option label="浪漫粉红 (rose)" value="rose" />
+            <el-option label="黑金尊崇" value="black" />
+            <el-option label="奢华金黄" value="gold" />
+            <el-option label="典雅魅紫" value="purple" />
+            <el-option label="商务湛蓝" value="blue" />
+            <el-option label="清心翠绿" value="emerald" />
+            <el-option label="浪漫粉红" value="rose" />
           </el-select>
         </el-form-item>
         <el-form-item label="权益内容描述" required>
@@ -444,6 +444,7 @@ import {
   saveIndustryPresetTemplateApi,
   resetIndustryPresetTemplateApi
 } from '../api'
+import { tp } from '../i18n'
 
 const industryList = [
   { code: 'BEAUTY', name: '美容美发美甲', icon: '💇' },
@@ -597,6 +598,18 @@ const getCardTypeName = (type: string) => {
     case 'DURATION_CARD': return '期限卡'
     case 'BENEFIT_CARD': return '权益卡'
     default: return '会员卡'
+  }
+}
+
+const getCardThemeName = (color?: string) => {
+  switch (color) {
+    case 'black': return tp('黑金尊崇')
+    case 'gold': return tp('奢华金黄')
+    case 'purple': return tp('典雅魅紫')
+    case 'blue': return tp('商务湛蓝')
+    case 'emerald': return tp('清心翠绿')
+    case 'rose': return tp('浪漫粉红')
+    default: return tp('奢华金黄')
   }
 }
 

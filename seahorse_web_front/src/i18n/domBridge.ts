@@ -3,7 +3,9 @@ const SKIP_TAGS = new Set(['SCRIPT', 'STYLE', 'TEXTAREA', 'CODE', 'PRE', 'SVG', 
 const SKIP_SELECTOR = '.el-table__body, [data-i18n-skip]'
 
 const origTextMap = new WeakMap<Text, string>()
+const lastAppliedTextMap = new WeakMap<Text, string>()
 const origAttrMap = new WeakMap<Element, Record<string, string>>()
+const lastAppliedAttrMap = new WeakMap<Element, Record<string, string>>()
 
 let activePhrases: Record<string, string> = {}
 let activeLocale = 'zh-CN'
@@ -33,11 +35,12 @@ function processTextNode(node: Text): void {
   const parent = node.parentElement
   if (!parent || isSkippedElement(parent)) return
   const current = node.nodeValue ?? ''
-  if (!origTextMap.has(node)) {
+  if (!origTextMap.has(node) || lastAppliedTextMap.get(node) !== current) {
     origTextMap.set(node, current)
   }
   const orig = origTextMap.get(node) ?? current
   const next = activeLocale === 'zh-CN' ? orig : translateString(orig)
+  lastAppliedTextMap.set(node, next)
   if (node.nodeValue !== next) {
     node.nodeValue = next
   }
@@ -46,6 +49,7 @@ function processTextNode(node: Text): void {
 function processElementAttrs(el: Element): void {
   if (isSkippedElement(el)) return
   let stored = origAttrMap.get(el)
+  let applied = lastAppliedAttrMap.get(el)
   for (const attr of ATTRS) {
     const val = el.getAttribute(attr)
     if (val == null) continue
@@ -53,11 +57,16 @@ function processElementAttrs(el: Element): void {
       stored = {}
       origAttrMap.set(el, stored)
     }
-    if (!(attr in stored)) {
+    if (!applied) {
+      applied = {}
+      lastAppliedAttrMap.set(el, applied)
+    }
+    if (!(attr in stored) || applied[attr] !== val) {
       stored[attr] = val
     }
     const orig = stored[attr]
     const next = activeLocale === 'zh-CN' ? orig : translateString(orig)
+    applied[attr] = next
     if (val !== next) {
       el.setAttribute(attr, next)
     }

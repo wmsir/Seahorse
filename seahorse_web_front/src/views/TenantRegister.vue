@@ -347,6 +347,7 @@ import { useSystemDataStore } from '../stores/systemDataStore'
 import { useStoreConfig } from '../stores/store'
 import { ElMessage } from 'element-plus'
 import LegalDocsDialog, { type SeahorseLegalTab } from '../components/LegalDocsDialog.vue'
+import { tp } from '../i18n'
 
 const route = useRoute()
 const router = useRouter()
@@ -545,7 +546,7 @@ const handleRegisterTenant = async () => {
     return
   }
   if (!agreeTerms.value) {
-    ElMessage.warning('请勾选并同意服务条款与隐私协议')
+    ElMessage.warning(tp('请勾选并同意服务条款与隐私协议'))
     return
   }
 
