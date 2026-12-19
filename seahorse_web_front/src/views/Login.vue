@@ -1580,7 +1580,14 @@ const quickLogin = async (uname: string) => {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: radial-gradient(circle at 10% 20%, #0f172a 0%, #1e293b 40%, #090d16 100%);
+  background-color: #fbfcfe;
+  background-image:
+    radial-gradient(960px 540px at 8% -8%, rgba(2, 132, 199, 0.085), transparent 62%),
+    radial-gradient(780px 480px at 94% 2%, rgba(13, 148, 136, 0.08), transparent 58%),
+    radial-gradient(700px 460px at 50% 106%, rgba(14, 165, 233, 0.055), transparent 62%),
+    radial-gradient(rgba(15, 23, 42, 0.042) 1px, transparent 1px);
+  background-size: auto, auto, auto, 24px 24px;
+  background-attachment: fixed;
   padding: 36px 20px;
   box-sizing: border-box;
 }
@@ -1593,19 +1600,23 @@ const quickLogin = async (uname: string) => {
   gap: 32px;
 }
 
-/* 左侧：宣传广告大屏与核心亮点展区 */
+/* 左侧：明亮纯净白底展区（与全站统一美学保持一致） */
 .marketing-showcase-panel {
   flex: 1.25;
-  background: rgba(30, 41, 59, 0.72);
+  background: rgba(255, 255, 255, 0.94);
   backdrop-filter: blur(16px);
-  border: 1px solid rgba(56, 189, 248, 0.22);
-  border-radius: 20px;
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(15, 23, 42, 0.085);
+  border-radius: 22px;
   padding: 32px 36px;
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.04),
+    0 22px 54px -18px rgba(15, 23, 42, 0.10),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  color: #fff;
+  color: #0f172a;
 }
 
 .badge-pill {
@@ -1613,10 +1624,10 @@ const quickLogin = async (uname: string) => {
   align-items: center;
   gap: 8px;
   padding: 5px 14px;
-  background: rgba(56, 189, 248, 0.12);
-  border: 1px solid rgba(56, 189, 248, 0.35);
+  background: rgba(2, 132, 199, 0.08);
+  border: 1px solid rgba(2, 132, 199, 0.22);
   border-radius: 9999px;
-  color: #38bdf8;
+  color: #0369a1;
   font-size: 13px;
   font-weight: 600;
   margin-bottom: 12px;
@@ -1626,8 +1637,8 @@ const quickLogin = async (uname: string) => {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #38bdf8;
-  box-shadow: 0 0 10px #38bdf8;
+  background: #0d9488;
+  box-shadow: 0 0 8px rgba(13, 148, 136, 0.45);
   animation: pulse-glow 2s infinite;
 }
 
@@ -1639,8 +1650,8 @@ const quickLogin = async (uname: string) => {
 .brand-hero-title {
   font-size: 28px;
   font-weight: 800;
-  color: #f8fafc;
-  letter-spacing: 0.5px;
+  color: #0f172a;
+  letter-spacing: 0.3px;
   margin: 0 0 4px 0;
   display: flex;
   align-items: center;
@@ -1657,13 +1668,13 @@ const quickLogin = async (uname: string) => {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.45), 0 8px 20px -4px rgba(14, 165, 233, 0.55);
+  box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.45), 0 8px 20px -4px rgba(13, 148, 136, 0.35);
 }
 
 .brand-en {
   font-size: 15px;
-  font-weight: 400;
-  color: #94a3b8;
+  font-weight: 500;
+  color: #64748b;
   margin-left: 6px;
 }
 
@@ -1671,29 +1682,29 @@ const quickLogin = async (uname: string) => {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: 16.5px;
-  color: #ffffff;
+  font-size: 15.5px;
+  color: #0369a1;
   font-weight: 800;
-  letter-spacing: 0.04em;
-  margin: 6px 0 16px 0;
+  letter-spacing: 0.03em;
+  margin: 8px 0 16px 0;
   padding: 6px 16px 6px 12px;
   border-radius: 999px;
-  background: linear-gradient(90deg, rgba(2, 132, 199, 0.42) 0%, rgba(13, 148, 136, 0.35) 100%);
-  border: 1px solid rgba(56, 189, 248, 0.55);
-  box-shadow: 0 4px 16px rgba(2, 132, 199, 0.28);
+  background: linear-gradient(90deg, #e0f2fe 0%, #ccfbf1 65%, #fef3c7 100%);
+  border: 1px solid rgba(2, 132, 199, 0.24);
+  box-shadow: 0 2px 10px -2px rgba(2, 132, 199, 0.14);
   width: fit-content;
 }
 
 .hero-slogan-sparkle {
-  color: #fde047;
-  font-size: 15px;
+  color: #d97706;
+  font-size: 14px;
   line-height: 1;
 }
 
 .showcase-section-header {
   margin-bottom: 14px;
   padding-bottom: 10px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid rgba(15, 23, 42, 0.08);
 }
 
 .section-title-wrap {
@@ -1710,8 +1721,8 @@ const quickLogin = async (uname: string) => {
 .title-text {
   font-size: 17px;
   font-weight: 800;
-  color: #ffffff;
-  background: linear-gradient(90deg, #ffffff 0%, #38bdf8 100%);
+  color: #0f172a;
+  background: linear-gradient(90deg, #0f172a 0%, #0284c7 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
 }
@@ -1728,7 +1739,7 @@ const quickLogin = async (uname: string) => {
 
 .title-sub {
   font-size: 12px;
-  color: #94a3b8;
+  color: #64748b;
 }
 
 /* 宣传高光数据看板 */
@@ -1737,10 +1748,10 @@ const quickLogin = async (uname: string) => {
   grid-template-columns: repeat(4, 1fr);
   gap: 8px;
   margin-bottom: 12px;
-  background: rgba(15, 23, 42, 0.65);
-  border: 1px solid rgba(56, 189, 248, 0.2);
+  background: #f8fafc;
+  border: 1px solid rgba(15, 23, 42, 0.075);
   border-radius: 12px;
-  padding: 8px 10px;
+  padding: 10px 10px;
 }
 
 .ticker-item {
@@ -1748,7 +1759,7 @@ const quickLogin = async (uname: string) => {
   flex-direction: column;
   align-items: center;
   text-align: center;
-  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  border-right: 1px solid rgba(15, 23, 42, 0.08);
 }
 
 .ticker-item:last-child {
@@ -1758,14 +1769,14 @@ const quickLogin = async (uname: string) => {
 .t-num {
   font-size: 15px;
   font-weight: 800;
-  color: #38bdf8;
-  letter-spacing: 0.5px;
+  color: #0284c7;
+  letter-spacing: 0.3px;
 }
 
 .t-label {
   font-size: 10.5px;
-  color: #94a3b8;
-  margin-top: 1px;
+  color: #64748b;
+  margin-top: 2px;
 }
 
 /* 卖点分类导航选项卡 */
@@ -1782,33 +1793,34 @@ const quickLogin = async (uname: string) => {
 }
 
 .showcase-tabs-nav::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.15);
+  background: rgba(15, 23, 42, 0.14);
   border-radius: 3px;
 }
 
 .s-nav-tab {
   font-size: 11.5px;
   font-weight: 600;
-  padding: 4px 10px;
+  padding: 5px 11px;
   border-radius: 20px;
-  background: rgba(15, 23, 42, 0.5);
-  color: #94a3b8;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #f3f6fb;
+  color: #475569;
+  border: 1px solid rgba(15, 23, 42, 0.075);
   cursor: pointer;
   white-space: nowrap;
   transition: all 0.2s ease;
 }
 
 .s-nav-tab:hover {
-  color: #f1f5f9;
-  border-color: rgba(56, 189, 248, 0.3);
+  color: #0f172a;
+  border-color: rgba(2, 132, 199, 0.32);
+  background: #eff6ff;
 }
 
 .s-nav-tab.active {
-  background: rgba(14, 165, 233, 0.2);
-  color: #38bdf8;
-  border-color: #38bdf8;
-  box-shadow: 0 0 10px rgba(14, 165, 233, 0.25);
+  background: rgba(2, 132, 199, 0.10);
+  color: #0369a1;
+  border-color: rgba(2, 132, 199, 0.38);
+  box-shadow: 0 2px 8px rgba(2, 132, 199, 0.10);
 }
 
 .feature-card-list {
@@ -1826,7 +1838,7 @@ const quickLogin = async (uname: string) => {
 }
 
 .feature-card-list::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.15);
+  background: rgba(15, 23, 42, 0.14);
   border-radius: 4px;
 }
 
@@ -1834,22 +1846,22 @@ const quickLogin = async (uname: string) => {
   display: flex;
   align-items: flex-start;
   gap: 12px;
-  padding: 11px 13px;
-  background: rgba(15, 23, 42, 0.55);
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  padding: 12px 14px;
+  background: #f8fafc;
+  border: 1px solid rgba(15, 23, 42, 0.07);
   border-radius: 12px;
   transition: all 0.22s ease-in-out;
 }
 
 .feature-card:hover {
-  background: rgba(30, 41, 59, 0.85);
-  border-color: rgba(56, 189, 248, 0.4);
-  transform: translateX(4px);
-  box-shadow: 0 6px 18px rgba(2, 132, 199, 0.15);
+  background: #ffffff;
+  border-color: rgba(2, 132, 199, 0.35);
+  transform: translateX(3px);
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.06);
 }
 
 .feature-card.highlight-card {
-  border-left: 3.5px solid #38bdf8;
+  border-left: 3.5px solid #0284c7;
 }
 
 .f-icon-box {
@@ -1857,7 +1869,8 @@ const quickLogin = async (uname: string) => {
   line-height: 1;
   padding: 8px;
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.05);
+  background: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.06);
   flex-shrink: 0;
 }
 
@@ -1875,23 +1888,23 @@ const quickLogin = async (uname: string) => {
 .f-title {
   font-size: 13.5px;
   font-weight: 700;
-  color: #f1f5f9;
+  color: #0f172a;
 }
 
 .f-tag {
   font-size: 10.5px;
   padding: 1px 7px;
   border-radius: 999px;
-  background: rgba(56, 189, 248, 0.15);
-  color: #38bdf8;
+  background: rgba(2, 132, 199, 0.10);
+  color: #0369a1;
   font-weight: 600;
-  border: 1px solid rgba(56, 189, 248, 0.25);
+  border: 1px solid rgba(2, 132, 199, 0.22);
 }
 
 .f-desc {
   font-size: 12px;
-  color: #cbd5e1;
-  line-height: 1.5;
+  color: #475569;
+  line-height: 1.55;
   margin: 0;
 }
 
@@ -1904,16 +1917,16 @@ const quickLogin = async (uname: string) => {
 
 .f-chip {
   font-size: 10px;
-  color: #38bdf8;
-  background: rgba(56, 189, 248, 0.08);
-  border: 1px solid rgba(56, 189, 248, 0.2);
+  color: #0369a1;
+  background: rgba(2, 132, 199, 0.08);
+  border: 1px solid rgba(2, 132, 199, 0.18);
   padding: 1px 6px;
   border-radius: 4px;
 }
 
 .industry-eco-bar {
   padding-top: 10px;
-  border-top: 1px dashed rgba(255, 255, 255, 0.12);
+  border-top: 1px dashed rgba(15, 23, 42, 0.10);
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -1930,7 +1943,7 @@ const quickLogin = async (uname: string) => {
 .eco-lbl {
   font-size: 11.5px;
   font-weight: 600;
-  color: #94a3b8;
+  color: #64748b;
 }
 
 .eco-tags {
@@ -1957,25 +1970,31 @@ const quickLogin = async (uname: string) => {
 }
 
 .trust-item {
-  color: #94a3b8;
+  color: #64748b;
 }
 
 .trust-dot {
-  color: #475569;
+  color: #cbd5e1;
 }
 
-.tag-pink { background: rgba(236, 72, 153, 0.15); color: #f472b6; border: 1px solid rgba(236, 72, 153, 0.3); }
-.tag-orange { background: rgba(245, 158, 11, 0.15); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.3); }
-.tag-blue { background: rgba(2, 132, 199, 0.15); color: #38bdf8; border: 1px solid rgba(2, 132, 199, 0.3); }
-.tag-green { background: rgba(16, 185, 129, 0.15); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.3); }
+.tag-pink { background: rgba(219, 39, 119, 0.08); color: #be185d; border: 1px solid rgba(219, 39, 119, 0.22); }
+.tag-orange { background: rgba(217, 119, 6, 0.09); color: #b45309; border: 1px solid rgba(217, 119, 6, 0.24); }
+.tag-blue { background: rgba(2, 132, 199, 0.09); color: #0369a1; border: 1px solid rgba(2, 132, 199, 0.24); }
+.tag-green { background: rgba(5, 150, 105, 0.09); color: #047857; border: 1px solid rgba(5, 150, 105, 0.24); }
 
 /* 右侧：登录与注册主卡片 */
 .login-card {
   width: 480px;
   flex-shrink: 0;
-  background: #ffffff;
-  border-radius: 20px;
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(15, 23, 42, 0.085);
+  border-radius: 22px;
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.04),
+    0 22px 54px -18px rgba(15, 23, 42, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
   padding: 30px 34px;
   display: flex;
   flex-direction: column;

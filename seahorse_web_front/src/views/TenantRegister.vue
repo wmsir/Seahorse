@@ -633,8 +633,14 @@ const handleEnterDashboard = async () => {
 <style scoped>
 .tenant-register-page {
   min-height: 100vh;
-  background: linear-gradient(135deg, #091e3a 0%, #0a2e5c 40%, #0b1f3d 100%);
-  color: #1e293b;
+  background-color: #fbfcfe;
+  background-image:
+    radial-gradient(960px 540px at 8% -8%, rgba(2, 132, 199, 0.085), transparent 62%),
+    radial-gradient(780px 480px at 94% 2%, rgba(13, 148, 136, 0.08), transparent 58%),
+    radial-gradient(rgba(15, 23, 42, 0.042) 1px, transparent 1px);
+  background-size: auto, auto, 24px 24px;
+  background-attachment: fixed;
+  color: #0f172a;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   padding: 32px 20px 60px 20px;
 }
@@ -660,20 +666,21 @@ const handleEnterDashboard = async () => {
 
 .logo-emoji {
   font-size: 38px;
-  background: rgba(255, 255, 255, 0.12);
+  background: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.08);
   width: 54px;
   height: 54px;
   border-radius: 14px;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 6px 18px -6px rgba(15, 23, 42, 0.12);
 }
 
 .brand-title {
   font-size: 22px;
   font-weight: 800;
-  color: #ffffff;
+  color: #0f172a;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -682,7 +689,7 @@ const handleEnterDashboard = async () => {
 .brand-tag {
   font-size: 11px;
   font-weight: 700;
-  background: linear-gradient(135deg, #38bdf8 0%, #0284c7 100%);
+  background: linear-gradient(135deg, #0284c7 0%, #0d9488 100%);
   color: #ffffff;
   padding: 2px 8px;
   border-radius: 6px;
@@ -691,21 +698,21 @@ const handleEnterDashboard = async () => {
 
 .brand-slogan {
   font-size: 13px;
-  color: #94a3b8;
+  color: #64748b;
   margin-top: 2px;
 }
 
 /* 营销活动特权横幅 */
 .tr-campaign-banner {
-  background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
-  border: 1px solid rgba(56, 189, 248, 0.3);
-  border-radius: 16px;
+  background: linear-gradient(135deg, #ffffff 0%, #f0f9ff 60%, #ecfdf5 100%);
+  border: 1px solid rgba(2, 132, 199, 0.22);
+  border-radius: 18px;
   padding: 22px 28px;
   margin-bottom: 24px;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 14px 36px -16px rgba(15, 23, 42, 0.10);
   position: relative;
   overflow: hidden;
 }
@@ -717,7 +724,7 @@ const handleEnterDashboard = async () => {
   right: -50px;
   width: 180px;
   height: 180px;
-  background: radial-gradient(circle, rgba(56, 189, 248, 0.15) 0%, transparent 70%);
+  background: radial-gradient(circle, rgba(2, 132, 199, 0.10) 0%, transparent 70%);
   border-radius: 50%;
 }
 
@@ -725,9 +732,9 @@ const handleEnterDashboard = async () => {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  background: rgba(16, 185, 129, 0.15);
-  color: #34d399;
-  border: 1px solid rgba(16, 185, 129, 0.3);
+  background: rgba(5, 150, 105, 0.10);
+  color: #047857;
+  border: 1px solid rgba(5, 150, 105, 0.24);
   font-size: 12px;
   font-weight: 700;
   padding: 4px 10px;
@@ -738,31 +745,31 @@ const handleEnterDashboard = async () => {
 .tcb-dot {
   width: 6px;
   height: 6px;
-  background: #34d399;
+  background: #059669;
   border-radius: 50%;
 }
 
 .tcb-title {
   font-size: 20px;
   font-weight: 800;
-  color: #ffffff;
+  color: #0f172a;
   margin: 0 0 6px 0;
 }
 
 .tcb-days {
-  color: #38bdf8;
+  color: #0284c7;
   text-decoration: underline;
   text-underline-offset: 4px;
 }
 
 .tcb-desc {
   font-size: 13px;
-  color: #94a3b8;
+  color: #475569;
 }
 
 .tcb-ref-badge {
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid rgba(2, 132, 199, 0.22);
   padding: 12px 18px;
   border-radius: 12px;
   text-align: center;
@@ -770,7 +777,7 @@ const handleEnterDashboard = async () => {
 
 .ref-lbl {
   font-size: 11px;
-  color: #94a3b8;
+  color: #64748b;
   margin-bottom: 2px;
 }
 
@@ -778,21 +785,22 @@ const handleEnterDashboard = async () => {
   font-family: 'Courier New', Courier, monospace;
   font-size: 16px;
   font-weight: 800;
-  color: #38bdf8;
+  color: #0284c7;
   letter-spacing: 1px;
 }
 
 .ref-status {
   font-size: 11px;
-  color: #34d399;
+  color: #059669;
   margin-top: 4px;
 }
 
 /* 主卡片布局 */
 .tr-main-card {
   background: #ffffff;
-  border-radius: 20px;
-  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+  border: 1px solid rgba(15, 23, 42, 0.085);
+  border-radius: 22px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 22px 54px -18px rgba(15, 23, 42, 0.12);
   overflow: hidden;
 }
 

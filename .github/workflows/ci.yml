@@ -44,6 +44,11 @@ jobs:
       - name: Build production bundle
         working-directory: seahorse_web_front
         run: npm run build
+      - name: Upload web dist artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: seahorse-web-dist
+          path: seahorse_web_front/dist
 
   flutter-check:
     name: Mobile App (Flutter Analyze & Test)

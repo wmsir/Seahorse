@@ -904,7 +904,13 @@ const handleGoLogin = () => {
 <style scoped>
 .staff-register-container {
   min-height: 100vh;
-  background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 50%, #e2e8f0 100%);
+  background-color: #fbfcfe;
+  background-image:
+    radial-gradient(960px 540px at 8% -8%, rgba(2, 132, 199, 0.085), transparent 62%),
+    radial-gradient(780px 480px at 94% 2%, rgba(13, 148, 136, 0.08), transparent 58%),
+    radial-gradient(rgba(15, 23, 42, 0.042) 1px, transparent 1px);
+  background-size: auto, auto, 24px 24px;
+  background-attachment: fixed;
   display: flex;
   justify-content: center;
   align-items: flex-start;
@@ -916,20 +922,19 @@ const handleGoLogin = () => {
   width: 100%;
   max-width: 560px;
   background: #ffffff;
-  border-radius: 20px;
-  box-shadow: 0 20px 40px -15px rgba(15, 23, 42, 0.12);
+  border-radius: 22px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 22px 54px -18px rgba(15, 23, 42, 0.12);
   overflow: hidden;
-  border: 1px solid #e2e8f0;
+  border: 1px solid rgba(15, 23, 42, 0.085);
 }
 
 .store-banner {
-  background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+  background: linear-gradient(135deg, #0284c7 0%, #0d9488 100%);
   color: #ffffff;
   padding: 22px 24px;
   display: flex;
   align-items: flex-start;
   gap: 16px;
-  border-bottom: 3px solid #0284c7;
 }
 
 .store-logo-wrap {

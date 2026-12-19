@@ -755,7 +755,13 @@ const handleGoMemberPortal = () => {
 <style scoped>
 .member-register-container {
   min-height: 100vh;
-  background: linear-gradient(135deg, #f0fdf4 0%, #e0f2fe 50%, #f8fafc 100%);
+  background-color: #fbfcfe;
+  background-image:
+    radial-gradient(960px 540px at 8% -8%, rgba(2, 132, 199, 0.085), transparent 62%),
+    radial-gradient(780px 480px at 94% 2%, rgba(13, 148, 136, 0.08), transparent 58%),
+    radial-gradient(rgba(15, 23, 42, 0.042) 1px, transparent 1px);
+  background-size: auto, auto, 24px 24px;
+  background-attachment: fixed;
   display: flex;
   justify-content: center;
   align-items: flex-start;
