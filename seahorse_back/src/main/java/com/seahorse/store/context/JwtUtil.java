@@ -22,8 +22,9 @@ public class JwtUtil {
     @jakarta.annotation.PostConstruct
     public void validateSecret() {
         String secret = properties.getSecurity().getJwtSecret();
-        if (secret == null || secret.trim().getBytes(java.nio.charset.StandardCharsets.UTF_8).length < 32) {
-            throw new IllegalStateException("CRITICAL SECURITY VIOLATION: seahorse.security.jwt-secret must be provided and must be at least 32 bytes in length!");
+        if (secret == null || secret.trim().getBytes(java.nio.charset.StandardCharsets.UTF_8).length < 32
+                || secret.contains("seahorse-smart-store-secret-key-2026")) {
+            throw new IllegalStateException("CRITICAL SECURITY VIOLATION: seahorse.security.jwt-secret must be a non-default high-entropy secret of at least 32 bytes!");
         }
     }
 

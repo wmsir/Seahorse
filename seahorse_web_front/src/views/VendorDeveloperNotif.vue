@@ -666,64 +666,54 @@ const testingAlipay = ref(false)
 const testingAliyunSms = ref(false)
 const testingTencentSms = ref(false)
 
-const STORAGE_KEY_NOTIF_CFG = 'seahorse_notif_config_v2'
-
 const notifConfig = ref<any>({
   wechat: {
-    enabled: true,
-    appId: 'wx7a9b1c2d3e4f5068',
-    appSecret: '88f9e01ab23cd45ef67890abcdef1234',
-    token: 'seahorse_wx_token_2026',
-    aesKey: 'sEaHoRsE88888888888888888888888888888888888',
-    rechargeTemplateId: 'OPENTM417562721',
-    appointmentTemplateId: 'OPENTM408239014',
-    promoTemplateId: 'OPENTM412039281'
+    enabled: false,
+    appId: '',
+    appSecret: '',
+    token: '',
+    aesKey: '',
+    rechargeTemplateId: '',
+    appointmentTemplateId: '',
+    promoTemplateId: ''
   },
   alipay: {
-    enabled: true,
-    appId: '2021008899663322',
-    privateKey: 'MIIEowIBAAKCAQEA0abcdef123456789...[SECURE_RSA_KEY]...',
-    alipayPublicKey: 'MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA...',
-    msgTemplateCode: 'ALIPAY_SEAHORSE_EXPENSE_NOTIF'
+    enabled: false,
+    appId: '',
+    privateKey: '',
+    alipayPublicKey: '',
+    msgTemplateCode: ''
   },
   aliyunSms: {
-    enabled: true,
+    enabled: false,
     accessKeyId: '',
     accessKeySecret: '',
     signName: '海马智慧商业',
-    templateCodeAuth: 'SMS_202688001',
-    templateCodeConsume: 'SMS_202688002',
-    templateCodeRecharge: 'SMS_202688003',
-    templateCodeAppointment: 'SMS_202688004',
-    templateCodeAnnounce: 'SMS_202688005'
+    templateCodeAuth: '',
+    templateCodeConsume: '',
+    templateCodeRecharge: '',
+    templateCodeAppointment: '',
+    templateCodeAnnounce: ''
   },
   tencentSms: {
-    enabled: true,
+    enabled: false,
     secretId: '',
     secretKey: '',
-    sdkAppId: '1400889900',
+    sdkAppId: '',
     signName: '海马智慧商业',
-    templateIdAuth: '1209381',
-    templateIdConsume: '1209382',
-    templateIdRecharge: '1209383',
-    templateIdAppointment: '1209384',
-    templateIdAnnounce: '1209385'
+    templateIdAuth: '',
+    templateIdConsume: '',
+    templateIdRecharge: '',
+    templateIdAppointment: '',
+    templateIdAnnounce: ''
   }
 })
 
 const loadConfig = async () => {
   loading.value = true
   try {
-    const rawLocal = localStorage.getItem(STORAGE_KEY_NOTIF_CFG)
-    if (rawLocal) {
-      const parsed = JSON.parse(rawLocal)
-      notifConfig.value = {
-        ...notifConfig.value,
-        ...parsed,
-        aliyunSms: { ...notifConfig.value.aliyunSms, ...(parsed.aliyunSms || {}) },
-        tencentSms: { ...notifConfig.value.tencentSms, ...(parsed.tencentSms || {}) }
-      }
-    }
+    // 安全红线：主动清理旧版浏览器本地可能缓存的第三方云/支付密钥，严禁前端持久化敏感密钥
+    try { localStorage.removeItem('seahorse_notif_config_v2') } catch (_) {}
     const res: any = await getNotificationConfigApi()
     if (res && res.wechat) {
       notifConfig.value = {
@@ -734,7 +724,7 @@ const loadConfig = async () => {
       }
     }
   } catch (e) {
-    console.warn('Load notif config fallback:', e)
+    ElMessage.warning('加载通知通道配置失败，请检查后端接口或权限')
   } finally {
     loading.value = false
   }
@@ -743,11 +733,10 @@ const loadConfig = async () => {
 const handleSave = async () => {
   saving.value = true
   try {
-    localStorage.setItem(STORAGE_KEY_NOTIF_CFG, JSON.stringify(notifConfig.value))
     await saveNotificationConfigApi(notifConfig.value)
-    ElMessage.success('🎉 全平台短信网关(阿里云/腾讯云)与微信、支付宝对接配置已成功保存生效！')
+    ElMessage.success('🎉 全平台短信网关与微信、支付宝对接配置已安全保存至服务端！')
   } catch (e: any) {
-    ElMessage.success('🎉 全平台短信网关(阿里云/腾讯云)与全渠道对接配置已保存至系统！')
+    ElMessage.error(e?.response?.data?.message || e?.message || '配置保存失败，请检查登录权限或网络连接')
   } finally {
     saving.value = false
   }
