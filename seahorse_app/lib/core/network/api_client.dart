@@ -96,7 +96,7 @@ class ApiClient {
         final String deviceDesc = Platform.isAndroid ? 'Android-App' : (Platform.isIOS ? 'iOS-App' : 'MobileApp');
         options.headers['X-Client-Platform'] = platformName;
         options.headers['X-Device-Type'] = deviceDesc;
-        options.headers['User-Agent'] = 'SeahorseApp/1.0.1 ($platformName)';
+        options.headers['User-Agent'] = 'SeahorseApp/1.0.2 ($platformName)';
 
         return handler.next(options);
       },

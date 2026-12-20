@@ -416,7 +416,7 @@ fn setup_system_tray<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
     let menu = Menu::with_items(app, &[&show_item, &separator, &quit_item])?;
 
     let mut builder = TrayIconBuilder::with_id("seahorse-tray")
-        .tooltip("海马智慧门店 (Seahorse Store) v1.0.1")
+        .tooltip("海马智慧门店 (Seahorse Store) v1.0.2")
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app_handle, event| match event.id().as_ref() {
@@ -466,7 +466,7 @@ fn save_desktop_config(
 pub fn collect_desktop_runtime_info() -> DesktopRuntimeInfo {
     DesktopRuntimeInfo {
         product_name: "SeahorseStore".to_string(),
-        app_title: "海马智慧门店 (Seahorse Store) v1.0.1".to_string(),
+        app_title: "海马智慧门店 (Seahorse Store) v1.0.2".to_string(),
         version: env!("CARGO_PKG_VERSION").to_string(),
         identifier: "com.seahorse.desktop".to_string(),
         os: std::env::consts::OS.to_string(),
@@ -745,7 +745,7 @@ mod tests {
         let info = get_desktop_runtime_info();
         assert_eq!(info.product_name, "SeahorseStore");
         assert_eq!(info.identifier, "com.seahorse.desktop");
-        assert_eq!(info.version, "1.0.1");
+        assert_eq!(info.version, "1.0.2");
         assert!(!info.os.is_empty());
         assert!(!info.arch.is_empty());
     }

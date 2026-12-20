@@ -53,7 +53,7 @@ fn test_runtime_info_fields() {
     let info = collect_desktop_runtime_info();
     assert_eq!(info.product_name, "SeahorseStore");
     assert_eq!(info.identifier, "com.seahorse.desktop");
-    assert_eq!(info.version, "1.0.1");
+    assert_eq!(info.version, "1.0.2");
     assert!(!info.os.is_empty());
     assert!(!info.arch.is_empty());
 }
