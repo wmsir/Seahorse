@@ -16,11 +16,12 @@ class _SplashViewState extends State<SplashView> {
   @override
   void initState() {
     super.initState();
-    _checkAuth();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _checkAuth();
+    });
   }
 
-  void _checkAuth() async {
-    await Future.delayed(const Duration(milliseconds: 800));
+  void _checkAuth() {
     if (!mounted) return;
     final auth = context.read<AuthProvider>();
     if (auth.isLoggedIn) {

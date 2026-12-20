@@ -4,17 +4,23 @@ Page({
   data: {
     storeInfo: {},
     spaces: [],
-    hotProducts: []
+    hotProducts: [],
+    loadError: ''
   },
 
   onLoad() {
+    this.reloadAll()
+  },
+
+  reloadAll(done) {
+    this.setData({ loadError: '' })
     this.loadStoreInfo()
-    this.loadSpaces()
     this.loadHotProducts()
+    this.loadSpaces(done)
   },
 
   onPullDownRefresh() {
-    this.loadSpaces(() => {
+    this.reloadAll(() => {
       wx.stopPullDownRefresh()
     })
   },
@@ -28,8 +34,12 @@ Page({
       },
       success: (res) => {
         if (res.data?.code === 200) {
-          this.setData({ storeInfo: res.data.data })
+          this.setData({ storeInfo: res.data.data || {} })
         }
+      },
+      fail: () => {
+        this.setData({ loadError: '门店信息加载失败，请检查网络后重试' })
+        wx.showToast({ title: '门店信息加载失败', icon: 'none' })
       }
     })
   },
@@ -42,9 +52,16 @@ Page({
         'X-Store-Id': app.globalData.storeId
       },
       success: (res) => {
-        if (res.data?.code === 200) {
-          this.setData({ spaces: res.data.data })
+        if (res.data?.code === 200 && Array.isArray(res.data.data)) {
+          this.setData({ spaces: res.data.data, loadError: '' })
+        } else {
+          this.setData({ loadError: res.data?.message || '工位状态加载失败' })
+          wx.showToast({ title: res.data?.message || '工位状态加载失败', icon: 'none' })
         }
+      },
+      fail: () => {
+        this.setData({ loadError: '网络连接异常，工位看板加载失败' })
+        wx.showToast({ title: '网络异常，请下拉或点击重试', icon: 'none' })
       },
       complete: () => {
         if (typeof done === 'function') done()
@@ -60,25 +77,37 @@ Page({
         'X-Store-Id': app.globalData.storeId
       },
       success: (res) => {
-        if (res.data?.code === 200) {
+        if (res.data?.code === 200 && Array.isArray(res.data.data)) {
           this.setData({ hotProducts: res.data.data })
         }
+      },
+      fail: () => {
+        this.setData({ loadError: '热门项目加载失败，请重试' })
+        wx.showToast({ title: '商品项目加载失败', icon: 'none' })
       }
     })
+  },
+
+  handleRetryLoad() {
+    this.reloadAll()
   },
 
   handleScanTable() {
     wx.scanCode({
       success: (res) => {
         if (res && res.result) {
-          app.globalData.scannedCode = res.result
+          app.globalData.scannedCode = String(res.result).trim()
+          app.globalData.selectedSpace = null
+          wx.showToast({ title: '扫码联动成功', icon: 'success' })
+          wx.switchTab({ url: '/pages/order/order' })
+        } else {
+          wx.showToast({ title: '未识别到有效工位码', icon: 'none' })
         }
-        wx.showToast({ title: '扫码联动成功', icon: 'success' })
-        wx.switchTab({ url: '/pages/order/order' })
       },
-      fail: () => {
-        // 模拟扫码进入
-        wx.switchTab({ url: '/pages/order/order' })
+      fail: (err) => {
+        const msg = (err && err.errMsg) ? String(err.errMsg) : ''
+        if (msg.indexOf('cancel') !== -1) return
+        wx.showToast({ title: '扫码失败，请重试或在下方选择工位', icon: 'none' })
       }
     })
   },
@@ -87,6 +116,7 @@ Page({
     const item = e.currentTarget.dataset.item
     if (item) {
       app.globalData.selectedSpace = item
+      app.globalData.scannedCode = null
     }
     wx.switchTab({ url: '/pages/order/order' })
   },

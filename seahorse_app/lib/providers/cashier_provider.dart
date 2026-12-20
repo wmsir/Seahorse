@@ -41,21 +41,29 @@ class CashierProvider extends ChangeNotifier {
   bool _isLoading = false;
   bool get isLoading => _isLoading;
 
-  double get rawTotalAmount {
-    double sum = 0.0;
+  static int _toCents(double value) => (value * 100).round();
+  static double _fromCents(int cents) => cents / 100.0;
+
+  int get _rawTotalCents {
+    int sumCents = 0;
     for (var item in _cartItems) {
-      sum += item.subtotal;
+      sumCents += _toCents(item.price) * item.quantity;
     }
-    return sum;
+    return sumCents;
   }
 
-  double get discountAmount {
-    return rawTotalAmount * (1 - _discountRate);
+  int get _payableCents {
+    final raw = _rawTotalCents;
+    if (raw <= 0) return 0;
+    final rate = _discountRate.clamp(0.0, 1.0);
+    return (raw * rate).round();
   }
 
-  double get payableAmount {
-    return rawTotalAmount - discountAmount;
-  }
+  double get rawTotalAmount => _fromCents(_rawTotalCents);
+
+  double get discountAmount => _fromCents((_rawTotalCents - _payableCents).clamp(0, _rawTotalCents));
+
+  double get payableAmount => _fromCents(_payableCents);
 
   CashierProvider({bool autoLoad = false}) {
     final hasToken = (LocalStorage.getString('seahorse_token') ?? '').isNotEmpty;

@@ -1,4 +1,20 @@
 <view class="container">
+  <!-- 未登录引导与会员登录卡片 -->
+  <view class="card login-prompt-card" wx:if="{{ !loggedIn }}">
+    <view class="login-title">🔐 登录海马会员中心</view>
+    <view class="login-sub">请先验证您的会员手机号，查看专属储值余额、计次卡与偏好记忆档案</view>
+    <view class="login-field">
+      <input class="login-input" type="number" maxlength="11" placeholder="请输入 11 位会员手机号" value="{{ phoneInput }}" bindinput="onPhoneInput" />
+    </view>
+    <view class="login-field">
+      <input class="login-input" password="true" placeholder="请输入会员密码或卡密" value="{{ passwordInput }}" bindinput="onPasswordInput" />
+    </view>
+    <button class="primary-btn login-submit-btn" loading="{{ loggingIn }}" disabled="{{ loggingIn }}" bindtap="handleMemberLogin">
+      立即登录会员账号
+    </button>
+  </view>
+
+  <block wx:else>
   <!-- 会员专属卡片 -->
   <view class="member-card">
     <view class="mc-top">
@@ -6,10 +22,10 @@
         <view class="mc-avatar">{{ profile.member.name ? profile.member.name[0] : '会' }}</view>
         <view class="mc-info">
           <view class="mc-name">{{ profile.member.name || '尊享会员' }} <text class="mc-level-badge">{{ profile.levelName || profile.member.level || '普卡会员' }}</text></view>
-          <view class="mc-no">{{ profile.member.memberNo || 'HM000001' }} · {{ profile.member.phone || '未绑定手机' }}</view>
+          <view class="mc-no">{{ profile.member.memberNo || '' }} · {{ profile.member.phone || '未绑定手机' }}</view>
         </view>
       </view>
-      <view class="mc-slogan">海马会员 · 记住每位好客</view>
+      <view class="mc-slogan" bindtap="handleLogout">退出登录</view>
     </view>
 
     <!-- 双轨储值总览 -->
@@ -56,5 +72,7 @@
         <text class="tc-remain">剩余 {{ item.remainingTimes }} 次</text>
       </view>
     </view>
+    <view wx:if="{{ !profile.timeCards || profile.timeCards.length === 0 }}" class="sec-sub">暂无可用计次卡</view>
   </view>
+  </block>
 </view>

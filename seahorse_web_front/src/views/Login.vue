@@ -102,9 +102,9 @@
           <div class="trust-row">
             <span class="trust-item">🛡️ 资金账户安全合规</span>
             <span class="trust-dot">·</span>
-            <span class="trust-item">⚡ 履约微内核高并发</span>
+            <span class="trust-item">⚡ 门店高峰稳健响应</span>
             <span class="trust-dot">·</span>
-            <span class="trust-item">🖨️ 隔离热敏小票沙箱</span>
+            <span class="trust-item">🖨️ 纯净热敏小票打印</span>
             <span class="trust-dot">·</span>
             <span class="trust-item">👥 招聘入职秒级开号</span>
           </div>
@@ -552,7 +552,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import axios from 'axios'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import {
   loginApi,
   registerMerchantApi,
@@ -578,6 +578,7 @@ import {
 import { ElMessage, ElMessageBox } from 'element-plus'
 import LegalDocsDialog, { type SeahorseLegalTab } from '../components/LegalDocsDialog.vue'
 
+const route = useRoute()
 const router = useRouter()
 const systemData = useSystemDataStore()
 const storeConfig = useStoreConfig()
@@ -702,8 +703,8 @@ const allSellingPoints: SellingPoint[] = [
     id: 'memory_kernel',
     category: 'MEMORY',
     icon: '🧠',
-    badge: '独创微内核',
-    title: '“海马体”客情常态记忆微内核',
+    badge: '独家记忆能力',
+    title: '“海马体”客情常态记忆中枢',
     desc: '彻底告别千人一面。系统毫秒级呼出顾客发质特性、餐饮微辣免葱、汽修车型机油等常态偏好，免顾客反复交代，熟客满意度飙升98%。',
     highlights: ['秒级客情呼出', '行业专属标签库', '到店尊享体验'],
     isHero: true
@@ -714,7 +715,7 @@ const allSellingPoints: SellingPoint[] = [
     icon: '💳',
     badge: '资金合规',
     title: '双轨储值金 + 计量次卡防并发超扣',
-    desc: '科学严谨区分本金与赠送金（支持等比扣减与优先扣本金），次卡单项核销与技师业绩归属，高并发CAS防超扣幂等，保障租户每一分钱。',
+    desc: '科学严谨区分本金与赠送金（支持等比扣减与优先扣本金），次卡单项核销与技师业绩归属，多重防重防超扣保障，守护租户每一分钱。',
     highlights: ['本金/赠金双轨', '次卡多店通兑', '防高并发超扣'],
     isHero: true
   },
@@ -723,7 +724,7 @@ const allSellingPoints: SellingPoint[] = [
     category: 'MEMORY',
     icon: '⚡',
     badge: '全场景通用',
-    title: '在场服务流会话微内核（多批次动态追加）',
+    title: '在场服务流会话管理（多批次动态追加）',
     desc: '抹平美业、餐饮、汽修业务鸿沟！空间工位极速锁定，支持多次动态追加项目、多人提成分工认领、多渠道组合结算（卡+券+微信+现金）。',
     highlights: ['多批次动态加项', '工位/包厢管理', '多人提成分工'],
     isHero: true
@@ -770,8 +771,8 @@ const allSellingPoints: SellingPoint[] = [
     category: 'MONEY',
     icon: '🖨️',
     badge: '商用级可靠',
-    title: '独立热敏打印沙箱与招聘入职闭环',
-    desc: '58mm/80mm 矢量热敏小票隔离沙箱，绝无界面控件透印；岗位描述二维码直通应聘，面试短信自动通知，录用一键入职秒开工作台账号。',
+    title: '独立热敏小票打印与招聘入职闭环',
+    desc: '58mm/80mm 清晰热敏小票独立排版输出，绝无界面控件透印；岗位描述二维码直通应聘，面试短信自动通知，录用一键入职秒开工作台账号。',
     highlights: ['纯净矢量热敏出单', '钱箱指令联动', '招聘到开号闭环']
   }
 ]
@@ -1236,7 +1237,11 @@ const handleLogin = async () => {
     }
     
     ElMessage.success('登录成功，欢迎使用海马智慧门店！')
-    if (res.role === 'PLATFORM_DEVELOPER') {
+    const rawRedirect = typeof route.query.redirect === 'string' ? route.query.redirect : ''
+    const safeRedirect = rawRedirect.startsWith('/') && !rawRedirect.startsWith('//') && !rawRedirect.startsWith('/login') ? rawRedirect : ''
+    if (safeRedirect) {
+      router.push(safeRedirect)
+    } else if (res.role === 'PLATFORM_DEVELOPER') {
       router.push('/platform-dashboard')
     } else {
       router.push('/dashboard')

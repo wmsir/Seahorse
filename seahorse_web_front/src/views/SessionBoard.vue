@@ -513,6 +513,20 @@ const filteredSpaces = computed(() => {
 
 const handleBatchResetDirty = async () => {
   const dirtyList = spaces.value.filter(s => s.status === 'DIRTY')
+  if (dirtyList.length === 0) return
+  try {
+    await ElMessageBox.confirm(
+      `确定要将全部 ${dirtyList.length} 个待清台${storeConfig.spaceAlias}批量复位为空闲可用状态吗？`,
+      '批量清台确认',
+      {
+        confirmButtonText: '确认批量清台',
+        cancelButtonText: '取消',
+        type: 'warning'
+      }
+    )
+  } catch {
+    return
+  }
   for (const sp of dirtyList) {
     try {
       await resetSpaceApi(sp.id)
@@ -686,6 +700,20 @@ const handleGoBilling = () => {
 }
 
 const handleResetSpace = async (spaceId: number) => {
+  const target = spaces.value.find(s => s.id === spaceId)
+  try {
+    await ElMessageBox.confirm(
+      `确定已完成【${target?.spaceName || storeConfig.spaceAlias}】清扫并将其复位为空闲状态吗？`,
+      '清台复位确认',
+      {
+        confirmButtonText: '确认复位',
+        cancelButtonText: '取消',
+        type: 'warning'
+      }
+    )
+  } catch {
+    return
+  }
   try {
     try {
       await resetSpaceApi(spaceId)
@@ -711,7 +739,7 @@ const handleCancelItem = (itemId: number) => {
     } catch (e) {
       console.error(e)
     }
-  })
+  }).catch(() => {})
 }
 
 const handleOpenCreateSpace = () => {

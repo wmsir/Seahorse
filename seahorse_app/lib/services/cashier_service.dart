@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import '../core/storage/local_storage.dart';
 import '../core/constants/constants.dart';
 import '../core/network/api_client.dart';
@@ -140,24 +141,9 @@ class CashierService {
     final now = DateTime.now();
     final orderNo = 'ORD${now.year}${now.month.toString().padLeft(2, '0')}${now.day.toString().padLeft(2, '0')}${now.millisecondsSinceEpoch % 100000}';
 
-    final order = OrderModel(
-      orderNo: orderNo,
-      storeId: storeId,
-      spaceCode: spaceCode,
-      spaceName: spaceName,
-      customerName: customerName,
-      customerPhone: customerPhone,
-      items: items,
-      totalAmount: totalAmount,
-      discountAmount: discountAmount,
-      payableAmount: payableAmount,
-      paymentMethod: paymentMethod,
-      status: 'PAID',
-      createTime: now,
-      payTime: now,
-    );
-
-    _recentOrders.insert(0, order);
+    final roundedTotal = (totalAmount * 100).round() / 100.0;
+    final roundedDiscount = (discountAmount * 100).round() / 100.0;
+    final roundedPayable = (payableAmount * 100).round() / 100.0;
 
     String backendChannel;
     switch (paymentMethod) {
@@ -184,9 +170,9 @@ class CashierService {
         if (memberId != null) 'memberId': memberId,
         if (spaceId != null) 'spaceId': spaceId,
         if (sessionId != null) 'sessionId': sessionId,
-        'totalAmount': totalAmount,
-        'actualAmount': payableAmount,
-        'discountAmount': discountAmount,
+        'totalAmount': roundedTotal,
+        'actualAmount': roundedPayable,
+        'discountAmount': roundedDiscount,
         'spaceName': spaceName ?? '移动收银台',
         'customerName': customerName ?? '散客顾客',
         'customerPhone': customerPhone ?? '',
@@ -195,8 +181,8 @@ class CashierService {
         'splitItems': [
           {
             'channel': backendChannel,
-            'amount': payableAmount,
-            if (backendChannel == 'CASH') 'tenderedAmount': payableAmount,
+            'amount': roundedPayable,
+            if (backendChannel == 'CASH') 'tenderedAmount': roundedPayable,
             if (timeCardNo != null && timeCardNo.isNotEmpty) 'timeCardNo': timeCardNo,
           }
         ],
@@ -209,23 +195,46 @@ class CashierService {
         }).toList(),
       };
       final response = await _client.dio.post('/billing/checkout', data: checkoutCmd);
+      if (response.statusCode != 200) {
+        throw Exception('结账服务响应异常（状态码 ${response.statusCode}），未完成结算');
+      }
       if (response.data is Map && response.data['code'] != null && response.data['code'] != 200) {
-        final errMsg = response.data['message']?.toString() ?? '结账校验未通过';
-        if (errMsg.contains('余额不足') || errMsg.contains('储值') || errMsg.contains('次卡') || errMsg.contains('金额不足')) {
-          _recentOrders.remove(order);
-          throw Exception(errMsg);
+        final errMsg = response.data['message']?.toString() ?? '结账校验未通过，未完成结算';
+        throw Exception(errMsg);
+      }
+      String confirmedOrderNo = orderNo;
+      if (response.data is Map) {
+        final body = response.data['data'];
+        if (body is Map && body['order'] is Map && body['order']['orderNo'] != null) {
+          confirmedOrderNo = body['order']['orderNo'].toString();
         }
       }
-    } catch (e) {
-      final errStr = e.toString();
-      if (errStr.contains('余额不足') || errStr.contains('储值') || errStr.contains('次卡') || errStr.contains('金额不足')) {
-        _recentOrders.remove(order);
-        rethrow;
-      }
-      print('CashierService checkout API note: $e');
-    }
 
-    return order;
+      final order = OrderModel(
+        orderNo: confirmedOrderNo,
+        storeId: storeId,
+        spaceCode: spaceCode,
+        spaceName: spaceName,
+        customerName: customerName,
+        customerPhone: customerPhone,
+        items: items,
+        totalAmount: roundedTotal,
+        discountAmount: roundedDiscount,
+        payableAmount: roundedPayable,
+        paymentMethod: paymentMethod,
+        status: 'PAID',
+        createTime: now,
+        payTime: now,
+      );
+
+      _recentOrders.insert(0, order);
+      return order;
+    } on DioException catch (e) {
+      throw Exception(e.message ?? ApiClient.resolveFriendlyError(e));
+    } catch (e) {
+      if (e is Exception) rethrow;
+      throw Exception('结账处理失败：$e');
+    }
   }
 
   /// 获取门店常用服务要求与特殊备注标签 (多端云端双向同步)

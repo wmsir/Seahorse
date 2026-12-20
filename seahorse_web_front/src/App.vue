@@ -5,48 +5,61 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { onMounted, shallowRef, watch } from 'vue'
 import type { Language } from 'element-plus/es/locale'
-import enLocale from 'element-plus/es/locale/lang/en'
 import zhCnLocale from 'element-plus/es/locale/lang/zh-cn'
-import zhTwLocale from 'element-plus/es/locale/lang/zh-tw'
-import deLocale from 'element-plus/es/locale/lang/de'
-import jaLocale from 'element-plus/es/locale/lang/ja'
-import hiLocale from 'element-plus/es/locale/lang/hi'
-import frLocale from 'element-plus/es/locale/lang/fr'
-import ruLocale from 'element-plus/es/locale/lang/ru'
-import itLocale from 'element-plus/es/locale/lang/it'
-import ptLocale from 'element-plus/es/locale/lang/pt'
-import koLocale from 'element-plus/es/locale/lang/ko'
-import esLocale from 'element-plus/es/locale/lang/es'
-import trLocale from 'element-plus/es/locale/lang/tr'
-import idLocale from 'element-plus/es/locale/lang/id'
-import nlLocale from 'element-plus/es/locale/lang/nl'
-import arLocale from 'element-plus/es/locale/lang/ar'
-import viLocale from 'element-plus/es/locale/lang/vi'
 import { currentLocale, initLocaleFromHost, type AppLocale } from './i18n'
 
-const ELEMENT_LOCALES: Record<AppLocale, Language> = {
-  en: enLocale,
-  'zh-CN': zhCnLocale,
-  'zh-TW': zhTwLocale,
-  de: deLocale,
-  ja: jaLocale,
-  hi: hiLocale,
-  fr: frLocale,
-  ru: ruLocale,
-  it: itLocale,
-  pt: ptLocale,
-  ko: koLocale,
-  es: esLocale,
-  tr: trLocale,
-  id: idLocale,
-  nl: nlLocale,
-  ar: arLocale,
-  vi: viLocale
+const ELEMENT_LOCALE_CACHE = new Map<AppLocale, Language>([['zh-CN', zhCnLocale]])
+
+const ELEMENT_LOCALE_LOADERS: Record<AppLocale, () => Promise<{ default: Language }>> = {
+  'zh-CN': async () => ({ default: zhCnLocale }),
+  en: () => import('element-plus/es/locale/lang/en'),
+  'zh-TW': () => import('element-plus/es/locale/lang/zh-tw'),
+  de: () => import('element-plus/es/locale/lang/de'),
+  ja: () => import('element-plus/es/locale/lang/ja'),
+  hi: () => import('element-plus/es/locale/lang/hi'),
+  fr: () => import('element-plus/es/locale/lang/fr'),
+  ru: () => import('element-plus/es/locale/lang/ru'),
+  it: () => import('element-plus/es/locale/lang/it'),
+  pt: () => import('element-plus/es/locale/lang/pt'),
+  ko: () => import('element-plus/es/locale/lang/ko'),
+  es: () => import('element-plus/es/locale/lang/es'),
+  tr: () => import('element-plus/es/locale/lang/tr'),
+  id: () => import('element-plus/es/locale/lang/id'),
+  nl: () => import('element-plus/es/locale/lang/nl'),
+  ar: () => import('element-plus/es/locale/lang/ar'),
+  vi: () => import('element-plus/es/locale/lang/vi')
 }
 
-const elementLocale = computed<Language>(() => ELEMENT_LOCALES[currentLocale.value] ?? enLocale)
+const elementLocale = shallowRef<Language>(zhCnLocale)
+let localeLoadSeq = 0
+
+watch(
+  currentLocale,
+  async (locale) => {
+    const seq = ++localeLoadSeq
+    const cached = ELEMENT_LOCALE_CACHE.get(locale)
+    if (cached) {
+      elementLocale.value = cached
+      return
+    }
+    const loader = ELEMENT_LOCALE_LOADERS[locale] ?? ELEMENT_LOCALE_LOADERS['zh-CN']
+    try {
+      const mod = await loader()
+      const lang = mod.default ?? zhCnLocale
+      ELEMENT_LOCALE_CACHE.set(locale, lang)
+      if (seq === localeLoadSeq) {
+        elementLocale.value = lang
+      }
+    } catch {
+      if (seq === localeLoadSeq) {
+        elementLocale.value = zhCnLocale
+      }
+    }
+  },
+  { immediate: true }
+)
 
 onMounted(() => {
   void initLocaleFromHost()

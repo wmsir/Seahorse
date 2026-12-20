@@ -3,7 +3,7 @@
     <!-- 0. 顶部实时数字时钟、阳历农历与门店经营问候仪表盘 -->
     <div class="dashboard-clock-banner">
       <div class="dcb-left">
-        <div class="digital-time-block">
+        <div class="digital-time-block" data-i18n-skip>
           <span class="d-hour-min">{{ currentTimeStr }}</span>
           <span class="d-sec">:{{ currentSecondStr }}</span>
         </div>

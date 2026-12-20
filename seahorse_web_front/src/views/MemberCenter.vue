@@ -397,8 +397,8 @@
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="openRegisterDialog = false">取消</el-button>
-        <el-button type="primary" @click="handleConfirmRegister">确认注册</el-button>
+        <el-button :disabled="registerSubmitting" @click="openRegisterDialog = false">取消</el-button>
+        <el-button type="primary" :loading="registerSubmitting" :disabled="registerSubmitting" @click="handleConfirmRegister">确认注册</el-button>
       </template>
     </el-dialog>
 
@@ -419,8 +419,8 @@
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="openRechargeDialog = false">取消</el-button>
-        <el-button type="primary" @click="handleConfirmRecharge">确认充值入账</el-button>
+        <el-button :disabled="rechargeSubmitting" @click="openRechargeDialog = false">取消</el-button>
+        <el-button type="primary" :loading="rechargeSubmitting" :disabled="rechargeSubmitting" @click="handleConfirmRecharge">确认充值入账</el-button>
       </template>
     </el-dialog>
 
@@ -462,8 +462,8 @@
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="openTimeCardDialog = false">取消</el-button>
-        <el-button type="primary" @click="handleConfirmIssueTimeCard">确认发卡</el-button>
+        <el-button :disabled="timeCardSubmitting" @click="openTimeCardDialog = false">取消</el-button>
+        <el-button type="primary" :loading="timeCardSubmitting" :disabled="timeCardSubmitting" @click="handleConfirmIssueTimeCard">确认发卡</el-button>
       </template>
     </el-dialog>
     <!-- 会员自助开卡二维码与分享链接弹窗 -->
@@ -1736,11 +1736,15 @@ const handleOpenRecharge = (member: any) => {
   openRechargeDialog.value = true
 }
 
+const rechargeSubmitting = ref(false)
+const timeCardSubmitting = ref(false)
+const registerSubmitting = ref(false)
+
 const handleConfirmRecharge = async () => {
+  if (rechargeSubmitting.value || !targetMember.value) return
+  rechargeSubmitting.value = true
   try {
-    try {
-      await rechargeMemberApi(rechargeForm.value)
-    } catch (err) {}
+    await rechargeMemberApi(rechargeForm.value)
 
     systemData.rechargeMember({
       memberId: targetMember.value.id,
@@ -1755,8 +1759,14 @@ const handleConfirmRecharge = async () => {
     if (currentProfile.value && currentProfile.value.member.id === targetMember.value.id) {
       handleOpenProfile(targetMember.value.id)
     }
-  } catch (e) {
-    console.error(e)
+  } catch (e: any) {
+    console.error('储值充值失败:', e)
+    ElMessage.error({
+      message: e?.friendlyMessage || e?.response?.data?.message || e?.message || '储值充值失败，请检查网络或重试',
+      grouping: true
+    })
+  } finally {
+    rechargeSubmitting.value = false
   }
 }
 
@@ -1772,39 +1782,43 @@ const handleOpenTimeCard = (member: any) => {
 }
 
 const handleConfirmIssueTimeCard = async () => {
+  if (timeCardSubmitting.value || !targetMember.value) return
+  timeCardSubmitting.value = true
   try {
-    await issueTimeCardApi(timeCardForm.value).catch(() => {})
+    await issueTimeCardApi(timeCardForm.value)
     ElMessage.success('次卡发放成功')
     openTimeCardDialog.value = false
     loadMembers()
     if (currentProfile.value) {
       handleOpenProfile(targetMember.value.id)
     }
-  } catch (e) {
-    console.error(e)
+  } catch (e: any) {
+    console.error('次卡发放失败:', e)
+    ElMessage.error({
+      message: e?.friendlyMessage || e?.response?.data?.message || e?.message || '次卡发放失败，请稍后重试',
+      grouping: true
+    })
+  } finally {
+    timeCardSubmitting.value = false
   }
 }
 
 const handleConfirmRegister = async () => {
+  if (registerSubmitting.value) return
   if (!registerForm.value.name || !registerForm.value.phone) {
     ElMessage.warning('请填写姓名与手机号')
     return
   }
   const regName = registerForm.value.name.trim()
   const regPhone = registerForm.value.phone.trim()
+  registerSubmitting.value = true
   try {
-    let cloudSynced = false
-    try {
-      await registerMemberApi({
-        ...registerForm.value,
-        name: regName,
-        phone: regPhone,
-        storeId: storeConfig.currentStoreId || 'S001'
-      })
-      cloudSynced = true
-    } catch (err: any) {
-      console.warn('registerMemberApi error:', err)
-    }
+    await registerMemberApi({
+      ...registerForm.value,
+      name: regName,
+      phone: regPhone,
+      storeId: storeConfig.currentStoreId || 'S001'
+    })
 
     systemData.registerMember({
       name: regName,
@@ -1854,7 +1868,7 @@ const handleConfirmRegister = async () => {
         duration: 5000
       })
     } else {
-      ElMessage.success(cloudSynced ? '新会员注册成功！已实时同步至云端数据库。' : '会员开卡成功！')
+      ElMessage.success('新会员注册成功！已实时同步至云端数据库。')
     }
 
     registerForm.value = {
@@ -1866,8 +1880,14 @@ const handleConfirmRegister = async () => {
       initialGift: 0
     }
     await loadMembers()
-  } catch (e) {
-    console.error(e)
+  } catch (e: any) {
+    console.error('会员注册失败:', e)
+    ElMessage.error({
+      message: e?.friendlyMessage || e?.response?.data?.message || e?.message || '会员注册失败，请检查填写信息或网络连接',
+      grouping: true
+    })
+  } finally {
+    registerSubmitting.value = false
   }
 }
 

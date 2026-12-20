@@ -664,7 +664,20 @@ pub fn run() {
     tauri::Builder::default()
         .setup(|app| {
             let _ = load_or_init_config();
-            setup_system_tray(app.handle())?;
+            if let Err(err) = setup_system_tray(app.handle()) {
+                eprintln!("[SeahorseDesktop] system tray init skipped: {}", err);
+            }
+            let fallback_handle = app.handle().clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(Duration::from_millis(2200));
+                if let Some(win) = fallback_handle.get_webview_window("main") {
+                    if !win.is_visible().unwrap_or(false) {
+                        let _ = win.show();
+                        let _ = win.unminimize();
+                        let _ = win.set_focus();
+                    }
+                }
+            });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

@@ -22,6 +22,9 @@ class _CheckoutDialogState extends State<CheckoutDialog> {
   PaymentMethod _selectedMethod = PaymentMethod.wechat;
   MemberModel? _selectedMember;
   TimesCardItem? _selectedTimesCard;
+  bool _isSubmitting = false;
+
+  static int _toCents(double val) => (val * 100).round();
 
   @override
   void initState() {
@@ -55,6 +58,9 @@ class _CheckoutDialogState extends State<CheckoutDialog> {
   }
 
   void _onMemberChanged(MemberModel member) {
+    final cashier = context.read<CashierProvider>();
+    cashier.setDiscountRate(member.discountRate);
+    final updatedPayableCents = _toCents(cashier.payableAmount);
     setState(() {
       _selectedMember = member;
       if (member.timesCards.isNotEmpty) {
@@ -62,17 +68,21 @@ class _CheckoutDialogState extends State<CheckoutDialog> {
       } else {
         _selectedTimesCard = null;
       }
-      if (member.balance >= context.read<CashierProvider>().payableAmount) {
+      if (_toCents(member.balance) >= updatedPayableCents) {
         _selectedMethod = PaymentMethod.memberCard;
+      } else if (_selectedMethod == PaymentMethod.memberCard) {
+        _selectedMethod = PaymentMethod.wechat;
       }
     });
-    context.read<CashierProvider>().setDiscountRate(member.discountRate);
   }
 
   void _confirmCheckout() async {
+    if (_isSubmitting) return;
     final cashier = context.read<CashierProvider>();
     final store = context.read<StoreProvider>();
     final spaceProv = context.read<SpaceProvider>();
+    final paidAmount = cashier.payableAmount;
+    final paidCents = _toCents(paidAmount);
 
     // 会员余额扣减判断
     if (_selectedMethod == PaymentMethod.memberCard) {
@@ -96,12 +106,12 @@ class _CheckoutDialogState extends State<CheckoutDialog> {
         );
         return;
       }
-      if (_selectedMember!.balance < cashier.payableAmount) {
+      if (_toCents(_selectedMember!.balance) < paidCents) {
         showDialog(
           context: context,
           builder: (ctx) => AlertDialog(
             title: const Text('会员卡内储值余额不足'),
-            content: Text('会员【${_selectedMember!.name}】当前储值可用余额为 ${Formatters.currency(_selectedMember!.balance)}，本次应付 ${Formatters.currency(cashier.payableAmount)}。\n请选择其他支付方式或前往会员中心充值。'),
+            content: Text('会员【${_selectedMember!.name}】当前储值可用余额为 ${Formatters.currency(_selectedMember!.balance)}，本次应付 ${Formatters.currency(paidAmount)}。\n请选择其他支付方式或前往会员中心充值。'),
             actions: [
               TextButton(
                 onPressed: () {
@@ -145,6 +155,7 @@ class _CheckoutDialogState extends State<CheckoutDialog> {
     final memberProv = context.read<MemberProvider>();
     final hadSelectedSpace = cashier.selectedSpaceId != null;
 
+    setState(() => _isSubmitting = true);
     late final dynamic order;
     try {
       order = await cashier.checkout(
@@ -157,6 +168,7 @@ class _CheckoutDialogState extends State<CheckoutDialog> {
       );
     } catch (e) {
       if (mounted) {
+        setState(() => _isSubmitting = false);
         showDialog(
           context: context,
           builder: (ctx) => AlertDialog(
@@ -171,33 +183,40 @@ class _CheckoutDialogState extends State<CheckoutDialog> {
       return;
     }
 
-    if (_selectedMethod == PaymentMethod.memberCard && _selectedMember != null) {
-      final nextBalance = (_selectedMember!.balance - cashier.payableAmount).clamp(0.0, double.infinity);
-      _selectedMember!.balance = nextBalance;
-      memberProv.updateMemberBalance(_selectedMember!.id, nextBalance);
-    }
-    if (_selectedMethod == PaymentMethod.timesCard && _selectedMember != null && _selectedTimesCard != null) {
-      await memberProv.deductTimesCard(_selectedMember!.id, _selectedTimesCard!.cardNo);
-    } else {
-      memberProv.loadMembers();
-    }
-    // 重新拉取服务端最新商品库存数据，保证云端与本地状态一致
-    cashier.loadProducts();
+    try {
+      if (_selectedMethod == PaymentMethod.memberCard && _selectedMember != null) {
+        final nextCents = (_toCents(_selectedMember!.balance) - paidCents).clamp(0, 1 << 30);
+        final nextBalance = nextCents / 100.0;
+        _selectedMember!.balance = nextBalance;
+        memberProv.updateMemberBalance(_selectedMember!.id, nextBalance);
+      }
+      if (_selectedMethod == PaymentMethod.timesCard && _selectedMember != null && _selectedTimesCard != null) {
+        await memberProv.deductTimesCard(_selectedMember!.id, _selectedTimesCard!.cardNo);
+      } else {
+        memberProv.loadMembers();
+      }
+      // 重新拉取服务端最新商品库存数据，保证云端与本地状态一致
+      cashier.loadProducts();
 
-    // 结算完成后同步刷新房态（保持后端落盘的 DIRTY 待清台复位状态，供店员清扫后手动复位）
-    if (hadSelectedSpace) {
-      await spaceProv.loadSpaces(store.currentStoreId);
-    }
+      // 结算完成后同步刷新房态（保持后端落盘的 DIRTY 待清台复位状态，供店员清扫后手动复位）
+      if (hadSelectedSpace) {
+        await spaceProv.loadSpaces(store.currentStoreId);
+      }
 
-    if (mounted) {
-      Navigator.pop(context);
-      showDialog(
-        context: context,
-        builder: (_) => ReceiptDialog(
-          order: order,
-          storeName: store.currentStoreName,
-        ),
-      );
+      if (mounted) {
+        Navigator.pop(context);
+        showDialog(
+          context: context,
+          builder: (_) => ReceiptDialog(
+            order: order,
+            storeName: store.currentStoreName,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isSubmitting = false);
+      }
     }
   }
 
@@ -312,7 +331,7 @@ class _CheckoutDialogState extends State<CheckoutDialog> {
                   const Text('💳 移动结账收银', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                   IconButton(
                     icon: const Icon(Icons.close),
-                    onPressed: () => Navigator.pop(context),
+                    onPressed: _isSubmitting ? null : () => Navigator.pop(context),
                   ),
                 ],
               ),
@@ -456,7 +475,7 @@ class _CheckoutDialogState extends State<CheckoutDialog> {
                 width: double.infinity,
                 margin: const EdgeInsets.only(bottom: 12),
                 child: ElevatedButton.icon(
-                  onPressed: cashier.cartItems.isEmpty ? null : _scanToPay,
+                  onPressed: (cashier.cartItems.isEmpty || _isSubmitting) ? null : _scanToPay,
                   icon: const Icon(Icons.qr_code_scanner, color: Colors.white, size: 20),
                   label: const Text(
                     '📷 扫码盒子收款 (微信/支付宝付款码)',
@@ -541,12 +560,26 @@ class _CheckoutDialogState extends State<CheckoutDialog> {
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
-                  onPressed: cashier.cartItems.isEmpty ? null : _confirmCheckout,
+                  onPressed: (cashier.cartItems.isEmpty || _isSubmitting) ? null : _confirmCheckout,
                   style: ElevatedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     backgroundColor: AppColors.primary,
                   ),
-                  child: Text('确认收款结算 (${Formatters.currency(cashier.payableAmount)})'),
+                  child: _isSubmitting
+                      ? const Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                            ),
+                            SizedBox(width: 8),
+                            Text('正在提交结算...'),
+                          ],
+                        )
+                      : Text('确认收款结算 (${Formatters.currency(cashier.payableAmount)})'),
                 ),
               ),
             ],

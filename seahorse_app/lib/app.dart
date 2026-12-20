@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
+import 'core/network/api_client.dart';
 import 'core/theme/app_theme.dart';
 import 'l10n/app_localizations.dart';
 import 'providers/auth_provider.dart';
@@ -9,16 +10,55 @@ import 'providers/space_provider.dart';
 import 'providers/appointment_provider.dart';
 import 'providers/cashier_provider.dart';
 import 'providers/member_provider.dart';
+import 'services/notification_poll_service.dart';
+import 'views/login/login_view.dart';
 import 'views/splash_view.dart';
 
-class SeahorseApp extends StatelessWidget {
+class SeahorseApp extends StatefulWidget {
   const SeahorseApp({Key? key}) : super(key: key);
+
+  @override
+  State<SeahorseApp> createState() => _SeahorseAppState();
+}
+
+class _SeahorseAppState extends State<SeahorseApp> {
+  final AuthProvider _authProvider = AuthProvider();
+
+  @override
+  void initState() {
+    super.initState();
+    ApiClient.onUnauthorized = (message) {
+      NotificationPollService().stopPolling();
+      _authProvider.logout();
+      final nav = ApiClient.navigatorKey.currentState;
+      final ctx = ApiClient.navigatorKey.currentContext;
+      if (ctx != null) {
+        ScaffoldMessenger.maybeOf(ctx)?.hideCurrentSnackBar();
+        ScaffoldMessenger.maybeOf(ctx)?.showSnackBar(
+          SnackBar(content: Text(message)),
+        );
+      }
+      if (nav != null) {
+        nav.pushAndRemoveUntil(
+          MaterialPageRoute(builder: (_) => const LoginView()),
+          (route) => false,
+        );
+      }
+    };
+  }
+
+  @override
+  void dispose() {
+    ApiClient.onUnauthorized = null;
+    _authProvider.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
-        ChangeNotifierProvider(create: (_) => AuthProvider()),
+        ChangeNotifierProvider.value(value: _authProvider),
         ChangeNotifierProvider(create: (_) => StoreProvider()),
         ChangeNotifierProvider(create: (_) => SpaceProvider()),
         ChangeNotifierProvider(create: (_) => AppointmentProvider()),
@@ -30,6 +70,7 @@ class SeahorseApp extends StatelessWidget {
         builder: (context, _) {
           final l10n = LocaleController.instance;
           return MaterialApp(
+            navigatorKey: ApiClient.navigatorKey,
             title: l10n.t('appName'),
             debugShowCheckedModeBanner: false,
             theme: AppTheme.lightTheme,

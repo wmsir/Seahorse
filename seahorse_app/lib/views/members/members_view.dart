@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -24,37 +25,45 @@ class MembersView extends StatefulWidget {
 class _MembersViewState extends State<MembersView> {
   final _searchCtrl = TextEditingController();
   String? _lastStoreId;
+  StoreProvider? _storeProvider;
+  Timer? _searchDebounce;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        final store = context.read<StoreProvider>();
-        context.read<MemberProvider>().loadMembers(
-          storeId: store.currentStoreId,
-          tenantId: store.currentStore?.tenantId,
-        );
-      }
+      if (!mounted) return;
+      final store = context.read<StoreProvider>();
+      _storeProvider = store;
+      _lastStoreId = store.currentStoreId;
+      store.addListener(_onStoreChanged);
+      context.read<MemberProvider>().loadMembers(
+        storeId: store.currentStoreId,
+        tenantId: store.currentStore?.tenantId,
+      );
     });
   }
 
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final store = context.watch<StoreProvider>();
-    final curStoreId = store.currentStoreId;
+  void _onStoreChanged() {
+    if (!mounted || _storeProvider == null) return;
+    final curStoreId = _storeProvider!.currentStoreId;
     if (_lastStoreId != curStoreId) {
       _lastStoreId = curStoreId;
-      context.read<MemberProvider>().loadMembers(
-        storeId: curStoreId,
-        tenantId: store.currentStore?.tenantId,
-      );
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _storeProvider == null) return;
+        context.read<MemberProvider>().loadMembers(
+          query: _searchCtrl.text.trim(),
+          storeId: curStoreId,
+          tenantId: _storeProvider!.currentStore?.tenantId,
+        );
+      });
     }
   }
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
+    _storeProvider?.removeListener(_onStoreChanged);
     _searchCtrl.dispose();
     super.dispose();
   }
@@ -239,7 +248,9 @@ class _MembersViewState extends State<MembersView> {
                       IconButton(
                         icon: const Icon(Icons.clear, size: 18),
                         onPressed: () {
+                          _searchDebounce?.cancel();
                           _searchCtrl.clear();
+                          setState(() {});
                           memberProv.loadMembers();
                         },
                       ),
@@ -253,7 +264,12 @@ class _MembersViewState extends State<MembersView> {
                 contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 12),
               ),
               onChanged: (val) {
-                memberProv.loadMembers(query: val);
+                setState(() {});
+                _searchDebounce?.cancel();
+                _searchDebounce = Timer(const Duration(milliseconds: 300), () {
+                  if (!mounted) return;
+                  context.read<MemberProvider>().loadMembers(query: val);
+                });
               },
             ),
           ),

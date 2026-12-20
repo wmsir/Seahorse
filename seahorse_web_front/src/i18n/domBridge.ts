@@ -11,6 +11,8 @@ let activePhrases: Record<string, string> = {}
 let activeLocale = 'zh-CN'
 let observer: MutationObserver | null = null
 let rafId: number | null = null
+const pendingRoots = new Set<Node>()
+const pendingTextNodes = new Set<Text>()
 
 function isSkippedElement(el: Element | null): boolean {
   if (!el) return true
@@ -77,8 +79,14 @@ export function applyDomTranslations(
   root: Node | null = typeof document !== 'undefined' ? document.body : null
 ): void {
   if (!root || typeof document === 'undefined' || typeof NodeFilter === 'undefined') return
+  if (root.nodeType === Node.TEXT_NODE) {
+    processTextNode(root as Text)
+    return
+  }
   if (root.nodeType === Node.ELEMENT_NODE) {
-    processElementAttrs(root as Element)
+    const el = root as Element
+    if (isSkippedElement(el)) return
+    processElementAttrs(el)
   }
   const elWalker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT)
   let curEl = elWalker.nextNode()
@@ -94,22 +102,72 @@ export function applyDomTranslations(
   }
 }
 
+function flushPendingTranslations(): void {
+  if (activeLocale === 'zh-CN') {
+    pendingRoots.clear()
+    pendingTextNodes.clear()
+    return
+  }
+  const roots = Array.from(pendingRoots)
+  const texts = Array.from(pendingTextNodes)
+  pendingRoots.clear()
+  pendingTextNodes.clear()
+
+  for (const root of roots) {
+    if (root.isConnected) {
+      applyDomTranslations(root)
+    }
+  }
+  for (const textNode of texts) {
+    if (textNode.isConnected) {
+      processTextNode(textNode)
+    }
+  }
+}
+
 function scheduleApply(): void {
   if (typeof window === 'undefined' || rafId !== null) return
   rafId = window.requestAnimationFrame(() => {
     rafId = null
-    applyDomTranslations()
+    flushPendingTranslations()
   })
 }
 
 export function syncDomLocale(locale: string, phrases: Record<string, string>): void {
   activeLocale = locale
   activePhrases = phrases || {}
+  pendingRoots.clear()
+  pendingTextNodes.clear()
   if (typeof document === 'undefined') return
   applyDomTranslations()
   if (!observer && typeof MutationObserver !== 'undefined' && document.body) {
-    observer = new MutationObserver(() => {
-      if (activeLocale !== 'zh-CN') {
+    observer = new MutationObserver((mutations) => {
+      if (activeLocale === 'zh-CN') return
+      let hasWork = false
+      for (const m of mutations) {
+        if (m.type === 'characterData' && m.target.nodeType === Node.TEXT_NODE) {
+          const parent = (m.target as Text).parentElement
+          if (parent && !isSkippedElement(parent)) {
+            pendingTextNodes.add(m.target as Text)
+            hasWork = true
+          }
+        } else if (m.type === 'childList') {
+          for (let i = 0; i < m.addedNodes.length; i++) {
+            const added = m.addedNodes[i]
+            if (added.nodeType === Node.TEXT_NODE) {
+              const parent = (added as Text).parentElement
+              if (parent && !isSkippedElement(parent)) {
+                pendingTextNodes.add(added as Text)
+                hasWork = true
+              }
+            } else if (added.nodeType === Node.ELEMENT_NODE && !isSkippedElement(added as Element)) {
+              pendingRoots.add(added)
+              hasWork = true
+            }
+          }
+        }
+      }
+      if (hasWork) {
         scheduleApply()
       }
     })

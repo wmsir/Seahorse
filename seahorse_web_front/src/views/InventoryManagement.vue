@@ -17,7 +17,7 @@
       <!-- 预警提示栏 -->
       <el-alert
         v-if="lowStockItems.length > 0"
-        :title="`⚠️ 【缺货预警】检测到当前有 ${lowStockItems.length} 种物料库存低于安全警戒线（如：角蛋白沙龙发膜仅剩4件），建议及时联系供货商补货！`"
+        :title="`⚠️ 【缺货预警】检测到当前有 ${lowStockItems.length} 种物料库存低于安全警戒线${lowStockPreviewText}，建议及时联系供货商补货！`"
         type="warning"
         show-icon
         :closable="false"
@@ -293,12 +293,25 @@ const searchKeyword = ref('')
 const currentPage = ref(1)
 const pageSize = ref(10)
 
+// 根据全局真实出入库流水索引每个品名的最近入库/盘点时间
+const latestStockTimeByName = computed(() => {
+  const map = new Map<string, string>()
+  for (const rec of systemData.stockLedgerRecords || []) {
+    if (!rec?.itemName || map.has(rec.itemName)) continue
+    if (rec.time) {
+      map.set(rec.itemName, rec.time)
+    }
+  }
+  return map
+})
+
 // 整合在库院装耗材与实物商品，打通实时上下架状态与库存中心
 const stockItems = computed(() => {
   const list: any[] = []
+  const timeMap = latestStockTimeByName.value
 
   // 1. 院装物料耗材
-  systemData.inventoryWithStats.forEach((m, idx) => {
+  systemData.inventoryWithStats.forEach((m: any, idx: number) => {
     list.push({
       id: `MAT-${m.id || idx}`,
       code: m.code,
@@ -309,14 +322,15 @@ const stockItems = computed(() => {
       unit: m.unit || '件',
       warningThreshold: m.safeStock ?? 10,
       unitCost: m.costPrice ?? 25,
-      lastStockInTime: '2026-09-05 14:20',
+      supplier: m.supplier || '',
+      lastStockInTime: timeMap.get(m.name) || m.lastStockInTime || m.updatedAt || '暂未入库/盘点',
       status: 'ACTIVE',
       isProduct: false
     })
   })
 
   // 2. 货品物资中的实物商品 (PHYSICAL / RETAIL)
-  systemData.products.forEach(p => {
+  systemData.products.forEach((p: any) => {
     if (p.type !== 'SERVICE') {
       // 避免重复同名
       if (!list.some(x => x.name === p.name || x.code === p.code)) {
@@ -331,7 +345,8 @@ const stockItems = computed(() => {
           unit: p.unit || '件',
           warningThreshold: 10,
           unitCost: Number(p.cost ?? Math.round((p.price || 0) * 0.4)),
-          lastStockInTime: '刚刚同步',
+          supplier: p.supplier || '',
+          lastStockInTime: timeMap.get(p.name) || p.updatedAt || p.createdAt || '暂未入库/盘点',
           status: p.status || 'ACTIVE',
           isProduct: true
         })
@@ -344,6 +359,15 @@ const stockItems = computed(() => {
 
 const lowStockItems = computed(() => {
   return stockItems.value.filter(s => s.quantity <= s.warningThreshold)
+})
+
+const lowStockPreviewText = computed(() => {
+  if (lowStockItems.value.length === 0) return ''
+  const preview = lowStockItems.value
+    .slice(0, 2)
+    .map(item => `${item.name}仅剩${item.quantity}${item.unit || '件'}`)
+    .join('、')
+  return preview ? `（如：${preview}）` : ''
 })
 
 const filteredStock = computed(() => {
@@ -410,19 +434,21 @@ const handleToggleShelfStatus = (row: any) => {
 
 // 入库操作
 const openStockInDialog = ref(false)
-const stockInForm = ref({
+const createDefaultStockInForm = () => ({
   name: '',
   category: 'RAW',
-  quantity: 20,
-  unitCost: 35.0,
-  supplier: '欧莱雅华东授权总代理'
+  quantity: 10,
+  unitCost: 25.0,
+  supplier: ''
 })
+const stockInForm = ref(createDefaultStockInForm())
 
 const queryStockSearch = (queryString: string, cb: any) => {
   const list = stockItems.value.map(s => ({
     value: s.name,
     category: s.type,
-    unitCost: s.unitCost
+    unitCost: s.unitCost,
+    supplier: s.supplier || ''
   }))
   const results = queryString
     ? list.filter(item => item.value.toLowerCase().includes(queryString.toLowerCase()))
@@ -434,16 +460,22 @@ const handleSelectStockTemplate = (item: any) => {
   stockInForm.value.name = item.value
   if (item.category) stockInForm.value.category = item.category
   if (item.unitCost) stockInForm.value.unitCost = item.unitCost
+  if (item.supplier) stockInForm.value.supplier = item.supplier
 }
 
 const handleOpenStockIn = () => {
+  stockInForm.value = createDefaultStockInForm()
   openStockInDialog.value = true
 }
 
 const handleStockInRow = (row: any) => {
-  stockInForm.value.name = row.name
-  stockInForm.value.category = row.type
-  stockInForm.value.unitCost = row.unitCost
+  stockInForm.value = {
+    name: row.name || '',
+    category: row.type || 'RAW',
+    quantity: 10,
+    unitCost: Number(row.unitCost) || 25.0,
+    supplier: row.supplier || ''
+  }
   openStockInDialog.value = true
 }
 

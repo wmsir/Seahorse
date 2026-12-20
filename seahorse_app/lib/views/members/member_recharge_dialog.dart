@@ -17,6 +17,7 @@ class MemberRechargeDialog extends StatefulWidget {
 class _MemberRechargeDialogState extends State<MemberRechargeDialog> {
   double _rechargeAmount = 1000;
   double _bonusAmount = 150;
+  bool _isSubmitting = false;
   late final TextEditingController _amountCtrl;
   late final TextEditingController _bonusCtrl;
 
@@ -43,25 +44,51 @@ class _MemberRechargeDialogState extends State<MemberRechargeDialog> {
   }
 
   void _submit() async {
+    if (_isSubmitting) return;
     if (_rechargeAmount <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('请输入大于 0 的充值本金金额'), backgroundColor: AppColors.error),
       );
       return;
     }
-    final memberProv = context.read<MemberProvider>();
-    final ok = await memberProv.recharge(
-      widget.member.id,
-      _rechargeAmount,
-      bonus: _bonusAmount,
-    );
+    if (_bonusAmount < 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('赠送金额不能小于 0'), backgroundColor: AppColors.error),
+      );
+      return;
+    }
 
-    if (ok && mounted) {
+    setState(() => _isSubmitting = true);
+    bool ok = false;
+    try {
+      final memberProv = context.read<MemberProvider>();
+      ok = await memberProv.recharge(
+        widget.member.id,
+        _rechargeAmount,
+        bonus: _bonusAmount,
+      );
+    } catch (_) {
+      ok = false;
+    } finally {
+      if (mounted) {
+        setState(() => _isSubmitting = false);
+      }
+    }
+
+    if (!mounted) return;
+    if (ok) {
       Navigator.pop(context);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('会员【${widget.member.name}】充值 ${Formatters.currency(_rechargeAmount)} 成功！(赠送 ${Formatters.currency(_bonusAmount)})'),
           backgroundColor: AppColors.success,
+        ),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('储值充值失败，请检查网络连接或稍后重试'),
+          backgroundColor: AppColors.error,
         ),
       );
     }
@@ -87,7 +114,10 @@ class _MemberRechargeDialogState extends State<MemberRechargeDialog> {
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
-                IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(context)),
+                IconButton(
+                  icon: const Icon(Icons.close),
+                  onPressed: _isSubmitting ? null : () => Navigator.pop(context),
+                ),
               ],
             ),
             const Divider(height: 16),
@@ -183,9 +213,23 @@ class _MemberRechargeDialogState extends State<MemberRechargeDialog> {
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                onPressed: _submit,
+                onPressed: _isSubmitting ? null : _submit,
                 style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
-                child: Text('确认收款充值 (${Formatters.currency(_rechargeAmount)})'),
+                child: _isSubmitting
+                    ? const Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                          ),
+                          SizedBox(width: 8),
+                          Text('正在提交充值...'),
+                        ],
+                      )
+                    : Text('确认收款充值 (${Formatters.currency(_rechargeAmount)})'),
               ),
             ),
           ],

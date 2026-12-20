@@ -6,6 +6,12 @@
     <view class="store-meta">{{ storeInfo.storeName || '旗舰体验中心' }}</view>
   </view>
 
+  <!-- 网络异常重试提示 -->
+  <view class="card" wx:if="{{ loadError }}" style="display: flex; justify-content: space-between; align-items: center; background: #fef2f2; border: 1rpx solid #fecaca;">
+    <text style="font-size: 24rpx; color: #b91c1c;">{{ loadError }}</text>
+    <button size="mini" type="warn" bindtap="handleRetryLoad">重试</button>
+  </view>
+
   <!-- 扫码开单与快速进入 -->
   <view class="card scan-card" bindtap="handleScanTable">
     <view class="scan-icon">📷</view>
@@ -48,7 +54,7 @@
           </view>
           <view class="p-right">
             <text class="price-text">￥{{ item.price }}</text>
-            <button class="order-mini-btn" bindtap="handleDirectOrder" data-id="{{ item.id }}">点单</button>
+            <button class="order-mini-btn" bindtap="handleDirectOrder" data-item="{{ item }}" data-id="{{ item.id }}">点单</button>
           </view>
         </view>
       </block>

@@ -2467,10 +2467,12 @@ onMounted(async () => {
   }
 
   if (!isPlatformDeveloper.value && !isCustomerMember.value) {
-    await storeConfig.fetchCurrentSubscription()
-    await storeConfig.fetchIndustry()
-    await storeConfig.loadStores()
-    await loadIndustryCategoriesList()
+    await Promise.all([
+      storeConfig.fetchCurrentSubscription(),
+      storeConfig.fetchIndustry(),
+      storeConfig.loadStores(),
+      loadIndustryCategoriesList()
+    ])
 
     // 确保无论何种套餐版本，页面初始化时自动依据最新状态同步配额并解除旧限制
     tenantQuota.value = getTenantQuota()

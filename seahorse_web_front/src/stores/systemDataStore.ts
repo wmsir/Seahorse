@@ -4672,7 +4672,7 @@ export const useSystemDataStore = defineStore('systemDataStore', () => {
     alipay: number
     storedValue: number
     cash: number
-    memberId?: number
+    memberId?: number | null
   }) => {
     // 1. 将在场会话状态推进为待清台【WAIT_CLEAN】
     const session = liveSessions.value.find(s => s.id === sessionId || s.sessionNo.includes(String(sessionId)))

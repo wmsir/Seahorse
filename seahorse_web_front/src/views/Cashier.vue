@@ -38,7 +38,15 @@
             📂 取单 (F4)
             <el-badge v-if="heldOrdersList.length" :value="heldOrdersList.length" style="margin-left: 4px;" />
           </el-button>
-          <el-button type="success" size="default" icon="Check" @click="handleQuickF8Checkout" title="快捷结账 (F8)">
+          <el-button
+            type="success"
+            size="default"
+            icon="Check"
+            :loading="settling"
+            :disabled="settling || !order || ['WAIT_CLEAN', 'COMPLETED'].includes(order.status)"
+            @click="handleQuickF8Checkout"
+            title="快捷结账 (F8)"
+          >
             ⚡ 结账 (F8)
           </el-button>
         </el-button-group>
@@ -283,14 +291,22 @@
               <div class="check-left">
                 <span>已填: <b class="text-primary">￥{{ currentPlanTotal.toFixed(2) }}</b></span>
                 <span class="check-diff" :class="{ 'diff-match': isAmountMatched }">
-                  {{ isAmountMatched ? '✅ 金额已覆盖' : '⚠️ 差额: ￥' + (order.actualAmount - currentPlanTotal).toFixed(2) }}
+                  <template v-if="isNonCashOverpaid">
+                    ⚠️ 非现金超额: ￥{{ fromCents(nonCashPlanCents - toCents(order.actualAmount)).toFixed(2) }}
+                  </template>
+                  <template v-else-if="isAmountMatched">
+                    ✅ 金额已覆盖<template v-if="cashChangeAmount > 0"> · 应找零 ￥{{ cashChangeAmount.toFixed(2) }}</template>
+                  </template>
+                  <template v-else>
+                    ⚠️ 差额: ￥{{ fromCents(toCents(order.actualAmount) - currentPlanCents).toFixed(2) }}
+                  </template>
                 </span>
               </div>
               <el-button
                 v-if="order.status !== 'WAIT_CLEAN' && order.status !== 'COMPLETED'"
                 type="primary"
                 size="large"
-                :disabled="!isAmountMatched"
+                :disabled="!isAmountMatched || settling"
                 :loading="settling"
                 @click="handleDoCheckout()"
               >
@@ -787,7 +803,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import { barcodeScanner, type BarcodeScanResult, scanAudio } from '../utils/barcodeScanner'
+import { barcodeScanner, parseBarcodeType, type BarcodeScanResult, scanAudio } from '../utils/barcodeScanner'
 import { useRoute, useRouter } from 'vue-router'
 import QRCode from 'qrcode'
 import {
@@ -953,18 +969,66 @@ const addProductCardToOrder = (prod: any) => {
   ensureScannerFocus()
 }
 
-// 确保扫码输入框始终获取焦点
+// 整数分金额工具，杜绝 IEEE-754 浮点精度误差
+const toCents = (val: unknown): number => {
+  const num = Number(val)
+  if (!Number.isFinite(num)) return 0
+  return Math.round(num * 100)
+}
+const fromCents = (cents: number): number => Math.round(cents) / 100
+
+let scannerFocusTimer: ReturnType<typeof setTimeout> | null = null
+let scannerBlurTimer: ReturnType<typeof setTimeout> | null = null
+
+const isOverlayOrDropdownOpen = (): boolean => {
+  if (successDialogVisible.value || showLevelRulesModal.value || isHeldDrawerVisible.value) {
+    return true
+  }
+  if (typeof document === 'undefined') return false
+  const overlaySelectors = [
+    '.el-overlay-dialog',
+    '.el-overlay-message-box',
+    '.el-drawer__wrapper',
+    '.el-select-dropdown',
+    '.el-popper[aria-hidden="false"]'
+  ]
+  for (const selector of overlaySelectors) {
+    const nodes = document.querySelectorAll(selector)
+    for (let i = 0; i < nodes.length; i++) {
+      const el = nodes[i] as HTMLElement
+      const style = window.getComputedStyle(el)
+      if (style.display !== 'none' && style.visibility !== 'hidden' && el.offsetParent !== null) {
+        return true
+      }
+    }
+  }
+  return false
+}
+
+// 确保扫码输入框始终获取焦点（弹窗/抽屉/下拉打开时自动暂停）
 const ensureScannerFocus = () => {
-  setTimeout(() => {
+  if (scannerFocusTimer) clearTimeout(scannerFocusTimer)
+  scannerFocusTimer = setTimeout(() => {
+    scannerFocusTimer = null
+    if (isOverlayOrDropdownOpen()) return
     const el = document.getElementById('cashierBarcodeScanInput')
     if (el) el.focus()
   }, 100)
 }
 
 const handleScannerBlur = () => {
-  setTimeout(() => {
-    const activeEl = document.activeElement
-    if (activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA')) {
+  if (scannerBlurTimer) clearTimeout(scannerBlurTimer)
+  scannerBlurTimer = setTimeout(() => {
+    scannerBlurTimer = null
+    if (isOverlayOrDropdownOpen()) return
+    const activeEl = document.activeElement as HTMLElement | null
+    if (
+      activeEl &&
+      (activeEl.tagName === 'INPUT' ||
+        activeEl.tagName === 'TEXTAREA' ||
+        activeEl.tagName === 'SELECT' ||
+        activeEl.closest('.el-dialog, .el-drawer, .el-message-box, .el-select, .el-popper'))
+    ) {
       return
     }
     const el = document.getElementById('cashierBarcodeScanInput')
@@ -972,22 +1036,20 @@ const handleScannerBlur = () => {
   }, 350)
 }
 
-// 顶部扫码框回车提交
-const handleBarcodeScanSubmit = () => {
+// 顶部扫码框回车提交（统一经由 parseBarcodeType + handleBarcodeScanned 处理）
+const handleBarcodeScanSubmit = async () => {
   const code = (barcodeScanInput.value || '').trim()
   if (!code) return
-  barcodeScanInput.value = ''
-  
-  if (/^(10|11|12|13|14|15)\d{16}$/.test(code)) {
-    handleScanPaymentCode(code, 'WECHAT')
-  } else if (/^(28|29|30)\d{14,22}$/.test(code)) {
-    handleScanPaymentCode(code, 'ALIPAY')
-  } else {
-    if (!order.value) {
-      initWalkInOrder()
-    }
-    handleScanProductCode(code)
-  }
+  const { type, typeName, channelInfo } = parseBarcodeType(code)
+  await handleBarcodeScanned({
+    rawCode: code,
+    type,
+    typeName,
+    scannedAt: new Date().toLocaleTimeString(),
+    charCount: code.length,
+    durationMs: 0,
+    channelInfo
+  })
   ensureScannerFocus()
 }
 
@@ -1048,15 +1110,32 @@ const handleRestoreHeldOrder = (index: number) => {
 
 // 移除暂挂单
 const handleRemoveHeldOrder = (index: number) => {
-  heldOrdersList.value.splice(index, 1)
-  saveHeldOrdersToStorage()
-  ElMessage.info('已移除挂单记录')
+  const item = heldOrdersList.value[index]
+  if (!item) return
+  ElMessageBox.confirm(
+    `确定要移除挂单【${item.orderSnapshot?.orderNo || item.orderSnapshot?.spaceName || '暂挂单据'}】吗？移除后无法恢复。`,
+    '移除挂单确认',
+    {
+      confirmButtonText: '确定移除',
+      cancelButtonText: '取消',
+      type: 'warning'
+    }
+  ).then(() => {
+    heldOrdersList.value.splice(index, 1)
+    saveHeldOrdersToStorage()
+    ElMessage.info('已移除挂单记录')
+  }).catch(() => {})
 }
 
 // 快捷结账 (F8)
 const handleQuickF8Checkout = () => {
+  if (settling.value) return
   if (!order.value) {
     ElMessage.warning('当前无待结账单据')
+    return
+  }
+  if (['WAIT_CLEAN', 'COMPLETED'].includes(order.value.status)) {
+    ElMessage.info('当前单据已完成结账')
     return
   }
   if (!isAmountMatched.value) {
@@ -1069,13 +1148,17 @@ const handleQuickF8Checkout = () => {
 const handleGlobalKeydown = (e: KeyboardEvent) => {
   if (e.key === 'F2') {
     e.preventDefault()
-    handleHoldOrder()
+    if (!isOverlayOrDropdownOpen()) {
+      handleHoldOrder()
+    }
   } else if (e.key === 'F4') {
     e.preventDefault()
     isHeldDrawerVisible.value = !isHeldDrawerVisible.value
   } else if (e.key === 'F8') {
     e.preventDefault()
-    handleQuickF8Checkout()
+    if (!isOverlayOrDropdownOpen() && !settling.value) {
+      handleQuickF8Checkout()
+    }
   }
 }
 
@@ -1530,6 +1613,7 @@ const goToPaymentSettings = () => {
 }
 
 const handleBarcodeScanned = async (res: BarcodeScanResult) => {
+  barcodeScanInput.value = ''
   lastScannedCode.value = res.rawCode
   lastScannedTypeName.value = res.typeName
   scanHistoryList.value.unshift({
@@ -1563,6 +1647,9 @@ const handleBarcodeScanned = async (res: BarcodeScanResult) => {
       ElMessage.warning(`未找到与会员码【${cleanCode}】匹配的在册会员`)
     }
   } else if (res.type === 'PRODUCT') {
+    if (!order.value) {
+      initWalkInOrder()
+    }
     handleScanProductCode(res.rawCode)
   } else if (res.type === 'WECHAT_PAY') {
     handleScanPaymentCode(res.rawCode, 'WECHAT')
@@ -1577,14 +1664,18 @@ const recalcOrderTotal = () => {
   if (!order.value) return
   const items = order.value.items || []
   if (items.length > 0) {
-    const total = items.reduce((sum: number, it: any) => sum + (Number(it.price) || 0) * (Number(it.qty) || 1), 0)
-    order.value.totalAmount = Math.max(0, total)
+    const totalCents = items.reduce(
+      (sumCents: number, it: any) => sumCents + Math.round(toCents(it.price) * (Number(it.qty) || 1)),
+      0
+    )
+    order.value.totalAmount = fromCents(Math.max(0, totalCents))
   }
-  const total = Number(order.value.totalAmount) || 0
-  const fee = Number(order.value.feeAmount) || 0
-  const discount = Number(order.value.discountAmount) || 0
-  order.value.actualAmount = Math.max(0, total + fee - discount)
-  if (order.value.actualAmount === 0) {
+  const totalCents = toCents(order.value.totalAmount)
+  const feeCents = toCents(order.value.feeAmount)
+  const discountCents = toCents(order.value.discountAmount)
+  const actualCents = Math.max(0, totalCents + feeCents - discountCents)
+  order.value.actualAmount = fromCents(actualCents)
+  if (actualCents === 0) {
     payPlan.value.wechat = 0
     payPlan.value.alipay = 0
     payPlan.value.storedValue = 0
@@ -1593,18 +1684,26 @@ const recalcOrderTotal = () => {
     return
   }
   // 保持单通道支付计划联动
-  if (!payPlan.value.alipay && !payPlan.value.storedValue && !payPlan.value.cash) {
+  if (toCents(payPlan.value.alipay) === 0 && toCents(payPlan.value.storedValue) === 0 && toCents(payPlan.value.cash) === 0) {
     payPlan.value.wechat = order.value.actualAmount
-  } else if (!payPlan.value.wechat && !payPlan.value.storedValue && !payPlan.value.cash) {
+  } else if (toCents(payPlan.value.wechat) === 0 && toCents(payPlan.value.storedValue) === 0 && toCents(payPlan.value.cash) === 0) {
     payPlan.value.alipay = order.value.actualAmount
   }
 }
 
 const handleClearCartItems = () => {
-  if (!order.value) return
-  order.value.items = []
-  order.value.totalAmount = 0
-  recalcOrderTotal()
+  if (!order.value || !order.value.items?.length) return
+  ElMessageBox.confirm('确定要清空当前购物车中的所有品项吗？', '清空购物车确认', {
+    confirmButtonText: '确定清空',
+    cancelButtonText: '取消',
+    type: 'warning'
+  }).then(() => {
+    if (!order.value) return
+    order.value.items = []
+    order.value.totalAmount = 0
+    recalcOrderTotal()
+    ElMessage.info('已清空当前购物车')
+  }).catch(() => {})
 }
 
 const changeItemQty = (index: number, delta: number) => {
@@ -1857,29 +1956,59 @@ const handleSelectSession = async (newId: number) => {
   }
 }
 
+const nonCashPlanCents = computed(() => {
+  return toCents(payPlan.value.wechat) + toCents(payPlan.value.alipay) + toCents(payPlan.value.storedValue)
+})
+
+const currentPlanCents = computed(() => {
+  return nonCashPlanCents.value + toCents(payPlan.value.cash)
+})
+
 const currentPlanTotal = computed(() => {
-  return Number(payPlan.value.wechat) + Number(payPlan.value.alipay) +
-         Number(payPlan.value.storedValue) + Number(payPlan.value.cash)
+  return fromCents(currentPlanCents.value)
+})
+
+const isNonCashOverpaid = computed(() => {
+  if (!order.value) return false
+  const dueCents = toCents(order.value.actualAmount ?? 0)
+  return nonCashPlanCents.value > dueCents
+})
+
+const cashChangeAmount = computed(() => {
+  if (!order.value) return 0
+  const cashCents = toCents(payPlan.value.cash)
+  if (cashCents <= 0) return 0
+  const dueCents = toCents(order.value.actualAmount ?? 0)
+  const cashRequiredCents = Math.max(0, dueCents - nonCashPlanCents.value)
+  const cashTenderCents = Math.max(cashCents, toCents(tenderedAmount.value))
+  return fromCents(Math.max(0, cashTenderCents - cashRequiredCents))
 })
 
 const isAmountMatched = computed(() => {
   if (!order.value) return false
-  const due = Number(order.value.actualAmount ?? 0)
-  if (due <= 0) {
+  const dueCents = toCents(order.value.actualAmount ?? 0)
+  const totalCents = currentPlanCents.value
+  const nonCashCents = nonCashPlanCents.value
+  const cashCents = toCents(payPlan.value.cash)
+  if (dueCents <= 0) {
     const hasBillableContext = Boolean(order.value.sessionId) || Boolean(order.value.id && !order.value.isLocalOrder) || (order.value.items?.length ?? 0) > 0
-    return hasBillableContext && currentPlanTotal.value === 0
+    return hasBillableContext && totalCents === 0
   }
-  return currentPlanTotal.value >= due
+  if (nonCashCents > dueCents) return false
+  if (cashCents === 0) {
+    return totalCents === dueCents
+  }
+  return totalCents >= dueCents
 })
 
 const getRemainingAmount = (channel: string) => {
   if (!order.value) return 0
-  let otherTotal = 0
-  if (channel !== 'wechat') otherTotal += payPlan.value.wechat
-  if (channel !== 'alipay') otherTotal += payPlan.value.alipay
-  if (channel !== 'storedValue') otherTotal += payPlan.value.storedValue
-  if (channel !== 'cash') otherTotal += payPlan.value.cash
-  return Math.max(0, order.value.actualAmount - otherTotal)
+  let otherCents = 0
+  if (channel !== 'wechat') otherCents += toCents(payPlan.value.wechat)
+  if (channel !== 'alipay') otherCents += toCents(payPlan.value.alipay)
+  if (channel !== 'storedValue') otherCents += toCents(payPlan.value.storedValue)
+  if (channel !== 'cash') otherCents += toCents(payPlan.value.cash)
+  return fromCents(Math.max(0, toCents(order.value.actualAmount) - otherCents))
 }
 
 const handleAutoFillStoredValue = () => {
@@ -1887,10 +2016,10 @@ const handleAutoFillStoredValue = () => {
     ElMessage.warning('顾客未登记会员或未开通储值')
     return
   }
-  const totalBalance = (memberProfile.value.dualBalance.principalBalance || 0) +
-                       (memberProfile.value.dualBalance.giftBalance || 0)
-  const remaining = getRemainingAmount('storedValue')
-  payPlan.value.storedValue = Math.min(totalBalance, remaining)
+  const totalBalanceCents = toCents(memberProfile.value.dualBalance.principalBalance) +
+                            toCents(memberProfile.value.dualBalance.giftBalance)
+  const remainingCents = toCents(getRemainingAmount('storedValue'))
+  payPlan.value.storedValue = fromCents(Math.min(totalBalanceCents, remainingCents))
 }
 
 const handleClearChannel = (channel: 'wechat' | 'alipay' | 'storedValue' | 'cash') => {
@@ -1912,34 +2041,39 @@ const handleClearAllChannels = () => {
 }
 
 const isSingleChannel = (channel: 'wechat' | 'alipay' | 'storedValue' | 'cash') => {
-  if (!order.value || !order.value.actualAmount) return false
-  const targetVal = payPlan.value[channel]
-  if (targetVal <= 0) return false
-  const otherSum = (channel !== 'wechat' ? payPlan.value.wechat : 0) +
-                   (channel !== 'alipay' ? payPlan.value.alipay : 0) +
-                   (channel !== 'storedValue' ? payPlan.value.storedValue : 0) +
-                   (channel !== 'cash' ? payPlan.value.cash : 0)
-  return otherSum === 0 && Math.abs(targetVal - order.value.actualAmount) < 0.01
+  if (!order.value) return false
+  const dueCents = toCents(order.value.actualAmount)
+  if (dueCents <= 0) return false
+  const targetCents = toCents(payPlan.value[channel])
+  if (targetCents <= 0) return false
+  const otherCents = (channel !== 'wechat' ? toCents(payPlan.value.wechat) : 0) +
+                     (channel !== 'alipay' ? toCents(payPlan.value.alipay) : 0) +
+                     (channel !== 'storedValue' ? toCents(payPlan.value.storedValue) : 0) +
+                     (channel !== 'cash' ? toCents(payPlan.value.cash) : 0)
+  return otherCents === 0 && targetCents === dueCents
 }
 
 const switchToSingleChannel = (channel: 'wechat' | 'alipay' | 'storedValue' | 'cash') => {
   if (!order.value) return
-  const due = Number(order.value.actualAmount) || 0
+  const dueCents = toCents(order.value.actualAmount)
+  const due = fromCents(dueCents)
 
   if (channel === 'storedValue') {
-    const totalBalance = (memberProfile.value?.dualBalance?.principalBalance || 0) +
-                         (memberProfile.value?.dualBalance?.giftBalance || 0)
-    if (!totalBalance || totalBalance <= 0) {
+    const totalBalanceCents = toCents(memberProfile.value?.dualBalance?.principalBalance) +
+                              toCents(memberProfile.value?.dualBalance?.giftBalance)
+    const totalBalance = fromCents(totalBalanceCents)
+    if (totalBalanceCents <= 0) {
       ElMessage.warning('当前顾客未开通会员储值或储值余额为 0，无法使用储值全额支付')
       return
     }
-    if (totalBalance < due) {
+    if (totalBalanceCents < dueCents) {
+      const diff = fromCents(Math.max(0, dueCents - totalBalanceCents))
       payPlan.value.storedValue = totalBalance
-      payPlan.value.wechat = Math.max(0, due - totalBalance)
+      payPlan.value.wechat = diff
       payPlan.value.alipay = 0
       payPlan.value.cash = 0
       tenderedAmount.value = 0
-      ElMessage.warning(`会员可用储值 ￥${totalBalance.toFixed(2)} 不足全额，已自动扣减全部储值，差额 ￥${(due - totalBalance).toFixed(2)} 已转入微信支付！`)
+      ElMessage.warning(`会员可用储值 ￥${totalBalance.toFixed(2)} 不足全额，已自动扣减全部储值，差额 ￥${diff.toFixed(2)} 已转入微信支付！`)
       return
     }
   }
@@ -1965,48 +2099,50 @@ const handleAutoFillCash = () => {
 
 const applyComboPlan = (comboType: string) => {
   if (!order.value) return
-  const due = Number(order.value.actualAmount) || 0
-  if (due <= 0) return
+  const dueCents = toCents(order.value.actualAmount)
+  if (dueCents <= 0) return
 
   if (comboType === 'stored_wechat') {
-    const totalBalance = (memberProfile.value?.dualBalance?.principalBalance || 0) +
-                         (memberProfile.value?.dualBalance?.giftBalance || 0)
-    const storedDeduct = Math.min(totalBalance, due)
-    const remainder = Math.max(0, due - storedDeduct)
-    payPlan.value.storedValue = storedDeduct
-    payPlan.value.wechat = remainder
+    const totalBalanceCents = toCents(memberProfile.value?.dualBalance?.principalBalance) +
+                              toCents(memberProfile.value?.dualBalance?.giftBalance)
+    const storedCents = Math.min(totalBalanceCents, dueCents)
+    const remainderCents = Math.max(0, dueCents - storedCents)
+    payPlan.value.storedValue = fromCents(storedCents)
+    payPlan.value.wechat = fromCents(remainderCents)
     payPlan.value.alipay = 0
     payPlan.value.cash = 0
     tenderedAmount.value = 0
-    ElMessage.success(`组合生效：会员储值抵扣 ￥${storedDeduct.toFixed(2)}，微信补齐 ￥${remainder.toFixed(2)}`)
+    ElMessage.success(`组合生效：会员储值抵扣 ￥${payPlan.value.storedValue.toFixed(2)}，微信补齐 ￥${payPlan.value.wechat.toFixed(2)}`)
   } else if (comboType === 'stored_alipay') {
-    const totalBalance = (memberProfile.value?.dualBalance?.principalBalance || 0) +
-                         (memberProfile.value?.dualBalance?.giftBalance || 0)
-    const storedDeduct = Math.min(totalBalance, due)
-    const remainder = Math.max(0, due - storedDeduct)
-    payPlan.value.storedValue = storedDeduct
-    payPlan.value.alipay = remainder
+    const totalBalanceCents = toCents(memberProfile.value?.dualBalance?.principalBalance) +
+                              toCents(memberProfile.value?.dualBalance?.giftBalance)
+    const storedCents = Math.min(totalBalanceCents, dueCents)
+    const remainderCents = Math.max(0, dueCents - storedCents)
+    payPlan.value.storedValue = fromCents(storedCents)
+    payPlan.value.alipay = fromCents(remainderCents)
     payPlan.value.wechat = 0
     payPlan.value.cash = 0
     tenderedAmount.value = 0
-    ElMessage.success(`组合生效：会员储值抵扣 ￥${storedDeduct.toFixed(2)}，支付宝补齐 ￥${remainder.toFixed(2)}`)
+    ElMessage.success(`组合生效：会员储值抵扣 ￥${payPlan.value.storedValue.toFixed(2)}，支付宝补齐 ￥${payPlan.value.alipay.toFixed(2)}`)
   } else if (comboType === 'wechat_alipay') {
-    const half = Math.round((due / 2) * 100) / 100
-    payPlan.value.wechat = half
-    payPlan.value.alipay = Math.max(0, due - half)
+    const halfCents = Math.round(dueCents / 2)
+    payPlan.value.wechat = fromCents(halfCents)
+    payPlan.value.alipay = fromCents(Math.max(0, dueCents - halfCents))
     payPlan.value.storedValue = 0
     payPlan.value.cash = 0
     tenderedAmount.value = 0
     ElMessage.success(`组合生效：微信 ￥${payPlan.value.wechat.toFixed(2)} + 支付宝 ￥${payPlan.value.alipay.toFixed(2)} 对半分摊`)
   } else if (comboType === 'cash_wechat') {
-    const cashPart = Math.floor(due / 2 / 10) * 10 || Math.floor(due / 2) || 10
-    const remainder = Math.max(0, due - cashPart)
-    payPlan.value.cash = cashPart
-    payPlan.value.wechat = remainder
+    const due = fromCents(dueCents)
+    const cashPart = Math.min(due, Math.floor(due / 2 / 10) * 10 || Math.floor(due / 2) || Math.min(due, 10))
+    const cashPartCents = toCents(cashPart)
+    const remainderCents = Math.max(0, dueCents - cashPartCents)
+    payPlan.value.cash = fromCents(cashPartCents)
+    payPlan.value.wechat = fromCents(remainderCents)
     payPlan.value.alipay = 0
     payPlan.value.storedValue = 0
-    tenderedAmount.value = cashPart
-    ElMessage.success(`组合生效：现金 ￥${cashPart.toFixed(2)} + 微信 ￥${remainder.toFixed(2)}`)
+    tenderedAmount.value = payPlan.value.cash
+    ElMessage.success(`组合生效：现金 ￥${payPlan.value.cash.toFixed(2)} + 微信 ￥${payPlan.value.wechat.toFixed(2)}`)
   }
 }
 
@@ -2014,103 +2150,106 @@ const checkoutTimeStr = ref('')
 const quickReceiptConfig = ref<any>({ ...(systemData.receiptTemplate || {}) })
 
 const handleDoCheckout = async (extraScanInfo?: { authCode?: string; payChannel?: string; channelName?: string }) => {
+  if (settling.value || !order.value || ['WAIT_CLEAN', 'COMPLETED'].includes(order.value.status)) {
+    return
+  }
+
+  const dueCents = toCents(order.value.actualAmount ?? 0)
+  const nonCashCents = nonCashPlanCents.value
+  const cashCents = toCents(payPlan.value.cash)
+  if (nonCashCents > dueCents) {
+    ElMessage.error(`非现金支付渠道合计（￥${fromCents(nonCashCents).toFixed(2)}）不可超过应收金额（￥${fromCents(dueCents).toFixed(2)}）`)
+    return
+  }
+  if (!isAmountMatched.value) {
+    ElMessage.warning('支付分配金额与应收金额不匹配，请核对后再结账')
+    return
+  }
+
   settling.value = true
+  let shouldRetry = false
   try {
     const splitItems = []
 
-    if (payPlan.value.wechat > 0) {
-      splitItems.push({ channel: 'WECHAT', amount: payPlan.value.wechat })
+    if (toCents(payPlan.value.wechat) > 0) {
+      splitItems.push({ channel: 'WECHAT', amount: fromCents(toCents(payPlan.value.wechat)) })
     }
-    if (payPlan.value.alipay > 0) {
-      splitItems.push({ channel: 'ALIPAY', amount: payPlan.value.alipay })
+    if (toCents(payPlan.value.alipay) > 0) {
+      splitItems.push({ channel: 'ALIPAY', amount: fromCents(toCents(payPlan.value.alipay)) })
     }
-    if (payPlan.value.storedValue > 0) {
-      splitItems.push({ channel: 'STORED_VALUE', amount: payPlan.value.storedValue })
+    if (toCents(payPlan.value.storedValue) > 0) {
+      splitItems.push({ channel: 'STORED_VALUE', amount: fromCents(toCents(payPlan.value.storedValue)) })
     }
-    if (payPlan.value.cash > 0) {
+    if (cashCents > 0) {
+      const cashAllocationCents = Math.max(0, dueCents - nonCashCents)
+      const cashTenderCents = Math.max(cashAllocationCents, cashCents, toCents(tenderedAmount.value))
       splitItems.push({
         channel: 'CASH',
-        amount: payPlan.value.cash,
-        tenderedAmount: tenderedAmount.value || payPlan.value.cash
+        amount: fromCents(cashAllocationCents),
+        tenderedAmount: fromCents(cashTenderCents)
       })
     }
 
-    const effectiveMemberId = order.value?.memberId || selectedPayerMemberId.value || memberProfile.value?.member?.id || memberProfile.value?.id || null
-    if (order.value && effectiveMemberId) {
+    const effectiveMemberId: number | null =
+      order.value?.memberId || selectedPayerMemberId.value || memberProfile.value?.member?.id || memberProfile.value?.id || null
+    if (order.value) {
       order.value.memberId = effectiveMemberId
     }
 
-    let res: any = null
-    try {
-      const checkoutPayload: any = {
-        splitItems,
-        cashierName: currentCashierName.value,
-        orderNo: order.value.orderNo,
-        spaceName: order.value.spaceName,
-        customerName: memberProfile.value?.member?.name || order.value.customerName,
-        customerPhone: memberProfile.value?.member?.phone || order.value.customerPhone,
-        memberId: effectiveMemberId,
-        totalAmount: order.value.totalAmount,
-        feeAmount: order.value.feeAmount || 0,
-        discountAmount: order.value.discountAmount || 0,
-        actualAmount: order.value.actualAmount
-      }
-      if (order.value.items && order.value.items.length > 0) {
-        checkoutPayload.items = order.value.items.map((it: any) => ({
-          productId: it.id || it.productId,
-          productCode: it.code || it.productCode,
-          productName: it.name || it.title,
-          productType: it.type || (it.code && it.code.startsWith('BEA') ? 'SERVICE' : 'PHYSICAL'),
-          price: it.price,
-          quantity: it.qty || it.quantity || 1
-        }))
-      }
-      if (order.value.id && !order.value.isLocalOrder) {
-        checkoutPayload.billingOrderId = order.value.id
-      }
-      if (order.value.sessionId) {
-        checkoutPayload.sessionId = order.value.sessionId
-      }
-      res = await executeCheckoutApi(checkoutPayload, true)
-    } catch (apiErr: any) {
-      const errorMsg = apiErr?.response?.data?.message || apiErr?.message
-      if (errorMsg && (errorMsg.includes('余额不足') || errorMsg.includes('储值') || errorMsg.includes('金额不足') || errorMsg.includes('次卡') || errorMsg.includes('已完成结算'))) {
-        throw new Error(errorMsg)
-      }
-      console.log('后端未持久化此在场会话，通过全局真实关联账本自愈完成收银闭环', errorMsg)
+    const checkoutPayload: any = {
+      splitItems,
+      cashierName: currentCashierName.value,
+      orderNo: order.value.orderNo,
+      spaceName: order.value.spaceName,
+      customerName: memberProfile.value?.member?.name || order.value.customerName,
+      customerPhone: memberProfile.value?.member?.phone || order.value.customerPhone,
+      memberId: effectiveMemberId ?? null,
+      totalAmount: fromCents(toCents(order.value.totalAmount)),
+      feeAmount: fromCents(toCents(order.value.feeAmount)),
+      discountAmount: fromCents(toCents(order.value.discountAmount)),
+      actualAmount: fromCents(dueCents)
+    }
+    if (order.value.items && order.value.items.length > 0) {
+      checkoutPayload.items = order.value.items.map((it: any) => ({
+        productId: it.id || it.productId,
+        productCode: it.code || it.productCode,
+        productName: it.name || it.title,
+        productType: it.type || (it.code && it.code.startsWith('BEA') ? 'SERVICE' : 'PHYSICAL'),
+        price: fromCents(toCents(it.price)),
+        quantity: it.qty || it.quantity || 1
+      }))
+    }
+    if (order.value.id && !order.value.isLocalOrder) {
+      checkoutPayload.billingOrderId = order.value.id
+    }
+    if (order.value.sessionId) {
+      checkoutPayload.sessionId = order.value.sessionId
     }
 
-    // 结账成功：立即就地扣减前端 Pinia 全局商品实物库存并持久化
+    const res: any = await executeCheckoutApi(checkoutPayload, true)
+    if (!res || !res.order) {
+      throw new Error('服务端未返回有效结算凭证，请勿重复收款并核对账单后重试')
+    }
+
+    // 后端真实结账成功后再同步更新本地库存与会话状态
     if (order.value.items && order.value.items.length > 0) {
       systemData.deductProductStock(order.value.items)
     }
-    // 异步重新拉取云端服务端最新商品库存，保持完全一致
     systemData.syncProductsFromServer()
 
-    if (!res || !res.order) {
-      res = {
-        order: {
-          orderNo: order.value.orderNo,
-          actualAmount: order.value.actualAmount
-        },
-        cashTender: payPlan.value.cash > 0 ? {
-          tenderedAmount: tenderedAmount.value || payPlan.value.cash,
-          changeAmount: Math.max(0, (tenderedAmount.value || payPlan.value.cash) - payPlan.value.cash)
-        } : null
-      }
-      const targetSessionId = order.value.sessionId || Number(route.query.sessionId) || currentSessionSelectId.value || 1
-      systemData.checkoutSession(targetSessionId, {
-        orderNo: order.value.orderNo,
+    if (order.value.sessionId) {
+      systemData.checkoutSession(order.value.sessionId, {
+        orderNo: res.order.orderNo || order.value.orderNo,
         customerName: order.value.customerName,
-        totalAmount: order.value.actualAmount,
-        wechat: payPlan.value.wechat,
-        alipay: payPlan.value.alipay,
-        storedValue: payPlan.value.storedValue,
-        cash: payPlan.value.cash,
-        memberId: effectiveMemberId || 1
+        totalAmount: fromCents(dueCents),
+        wechat: fromCents(toCents(payPlan.value.wechat)),
+        alipay: fromCents(toCents(payPlan.value.alipay)),
+        storedValue: fromCents(toCents(payPlan.value.storedValue)),
+        cash: fromCents(Math.max(0, dueCents - nonCashCents)),
+        memberId: effectiveMemberId ?? null
       })
-      order.value.status = 'WAIT_CLEAN'
     }
+    order.value.status = 'WAIT_CLEAN'
 
     if (extraScanInfo && (extraScanInfo.authCode || extraScanInfo.payChannel)) {
       res.scanInfo = extraScanInfo
@@ -2127,9 +2266,27 @@ const handleDoCheckout = async (extraScanInfo?: { authCode?: string; payChannel?
     }
   } catch (e: any) {
     console.error('结账异常:', e)
-    ElMessage.error(e?.message || '结账处理失败，请检查输入')
+    const errMsg = e?.friendlyMessage || e?.response?.data?.message || e?.message || '结账请求失败，未完成结算，请检查网络后重试'
+    try {
+      await ElMessageBox.confirm(
+        `${errMsg}\n\n当前单据未完成扣款与出票，请核对后决定是否重新发起结账。`,
+        '结账失败',
+        {
+          confirmButtonText: '重试结账',
+          cancelButtonText: '返回核对',
+          type: 'error'
+        }
+      )
+      shouldRetry = true
+    } catch {
+      // 用户取消重试
+    }
   } finally {
     settling.value = false
+  }
+
+  if (shouldRetry) {
+    void handleDoCheckout(extraScanInfo)
   }
 }
 
@@ -2449,6 +2606,14 @@ onMounted(async () => {
 })
 
 onUnmounted(() => {
+  if (scannerFocusTimer) {
+    clearTimeout(scannerFocusTimer)
+    scannerFocusTimer = null
+  }
+  if (scannerBlurTimer) {
+    clearTimeout(scannerBlurTimer)
+    scannerBlurTimer = null
+  }
   if (autoCheckoutTimer) {
     clearTimeout(autoCheckoutTimer)
     autoCheckoutTimer = null

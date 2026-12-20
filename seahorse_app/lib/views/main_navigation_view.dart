@@ -26,21 +26,44 @@ class MainNavigationView extends StatefulWidget {
   State<MainNavigationView> createState() => _MainNavigationViewState();
 }
 
-class _MainNavigationViewState extends State<MainNavigationView> {
+class _MainNavigationViewState extends State<MainNavigationView> with WidgetsBindingObserver {
   int _currentIndex = 0;
   Map<String, dynamic>? _delegatedStore;
+
+  bool _isPlatformAdminActive(AuthProvider auth) {
+    final isPhoneAccount = RegExp(r'^\d{11}$').hasMatch(auth.username);
+    final isPlatformSuperAdmin = (auth.username.toLowerCase() == 'admin' ||
+            auth.username.toLowerCase() == 'root_ops' ||
+            auth.role == 'PLATFORM_DEVELOPER') &&
+        !isPhoneAccount;
+    return isPlatformSuperAdmin && _delegatedStore == null;
+  }
+
+  void _syncPollingForCurrentMode() {
+    if (!mounted) return;
+    final auth = context.read<AuthProvider>();
+    if (_isPlatformAdminActive(auth)) {
+      NotificationPollService().stopPolling();
+      return;
+    }
+    final store = context.read<StoreProvider>();
+    final storeId = store.currentStoreId.isNotEmpty ? store.currentStoreId : 'S001';
+    NotificationPollService().startPolling(storeId: storeId);
+  }
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
+      final auth = context.read<AuthProvider>();
       final store = context.read<StoreProvider>();
-      await store.loadStores();
-      if (!mounted) return;
-      store.reloadAllProviders(context);
-      final storeId = store.currentStoreId.isNotEmpty ? store.currentStoreId : 'S001';
-      NotificationPollService().startPolling(storeId: storeId);
+      if (!_isPlatformAdminActive(auth)) {
+        await store.loadStores();
+        if (!mounted) return;
+        store.reloadAllProviders(context);
+      }
       NotificationPollService().onAlertCallback = (title, message) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).hideCurrentSnackBar();
@@ -79,7 +102,17 @@ class _MainNavigationViewState extends State<MainNavigationView> {
         if (!mounted) return;
         _showNoticeAlert(notice);
       };
+      _syncPollingForCurrentMode();
     });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _syncPollingForCurrentMode();
+    } else {
+      NotificationPollService().stopPolling();
+    }
   }
 
   /// 弹出规章制度与运营规范强提醒 (SnackBar + 强制签署/特急弹窗)
@@ -132,6 +165,7 @@ class _MainNavigationViewState extends State<MainNavigationView> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     final poll = NotificationPollService();
     poll.onAlertCallback = null;
     poll.onNoticeCallback = null;
@@ -149,6 +183,7 @@ class _MainNavigationViewState extends State<MainNavigationView> {
     setState(() {
       _delegatedStore = null;
     });
+    NotificationPollService().stopPolling();
     context.read<StoreProvider>().exitDelegation();
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('已退出代管模式，返回超级管理员总控台')),
@@ -204,6 +239,7 @@ class _MainNavigationViewState extends State<MainNavigationView> {
             _delegatedStore = storeData;
             _currentIndex = 0;
           });
+          NotificationPollService().startPolling(storeId: targetStoreId);
         },
       );
     }

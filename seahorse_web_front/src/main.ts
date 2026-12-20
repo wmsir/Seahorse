@@ -8,21 +8,41 @@ import * as ElementPlusIconsVue from '@element-plus/icons-vue'
 import App from './App.vue'
 import router from './router'
 import { initLocale } from './i18n'
-import { initDesktopApiConfig } from './utils/systemConfig'
+import { initDesktopApiConfig, isDesktopTauriEnv } from './utils/systemConfig'
 import { startFwptTelemetry } from './utils/fwptTelemetry'
 
-void initDesktopApiConfig()
-initLocale()
-
-const app = createApp(App)
-
-for (const [key, component] of Object.entries(ElementPlusIconsVue)) {
-  app.component(key, component)
+const revealDesktopMainWindow = async () => {
+  if (!isDesktopTauriEnv() || typeof window === 'undefined') return
+  const w = window as any
+  const invokeFn = w.__TAURI__?.core?.invoke || w.__TAURI_INTERNALS__?.invoke
+  if (typeof invokeFn !== 'function') return
+  try {
+    await invokeFn('show_main_window')
+  } catch {
+    // 2200ms Rust fallback will also reveal the window
+  }
 }
 
-app.use(createPinia())
-app.use(router)
-app.use(ElementPlus)
+const bootstrap = async () => {
+  await initDesktopApiConfig()
+  initLocale()
 
-app.mount('#app')
-startFwptTelemetry()
+  const app = createApp(App)
+
+  for (const [key, component] of Object.entries(ElementPlusIconsVue)) {
+    app.component(key, component)
+  }
+
+  app.use(createPinia())
+  app.use(router)
+  app.use(ElementPlus)
+
+  app.mount('#app')
+
+  requestAnimationFrame(() => {
+    void revealDesktopMainWindow()
+  })
+  startFwptTelemetry()
+}
+
+void bootstrap()

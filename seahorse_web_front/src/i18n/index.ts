@@ -1,23 +1,6 @@
 import { ref } from 'vue'
 import { syncDomLocale } from './domBridge'
-
-import enJson from './locales/en.json'
 import zhCNJson from './locales/zh-CN.json'
-import zhTWJson from './locales/zh-TW.json'
-import deJson from './locales/de.json'
-import jaJson from './locales/ja.json'
-import hiJson from './locales/hi.json'
-import frJson from './locales/fr.json'
-import ruJson from './locales/ru.json'
-import itJson from './locales/it.json'
-import ptJson from './locales/pt.json'
-import koJson from './locales/ko.json'
-import esJson from './locales/es.json'
-import trJson from './locales/tr.json'
-import idJson from './locales/id.json'
-import nlJson from './locales/nl.json'
-import arJson from './locales/ar.json'
-import viJson from './locales/vi.json'
 
 export type AppLocale =
   | 'en'
@@ -69,24 +52,32 @@ type LocaleBundle = {
   phrases: Record<string, string>
 }
 
-const BUNDLES: Record<AppLocale, LocaleBundle> = {
-  en: enJson as LocaleBundle,
-  'zh-CN': zhCNJson as LocaleBundle,
-  'zh-TW': zhTWJson as LocaleBundle,
-  de: deJson as LocaleBundle,
-  ja: jaJson as LocaleBundle,
-  hi: hiJson as LocaleBundle,
-  fr: frJson as LocaleBundle,
-  ru: ruJson as LocaleBundle,
-  it: itJson as LocaleBundle,
-  pt: ptJson as LocaleBundle,
-  ko: koJson as LocaleBundle,
-  es: esJson as LocaleBundle,
-  tr: trJson as LocaleBundle,
-  id: idJson as LocaleBundle,
-  nl: nlJson as LocaleBundle,
-  ar: arJson as LocaleBundle,
-  vi: viJson as LocaleBundle
+const ZH_CN_BUNDLE = zhCNJson as LocaleBundle
+
+const LOADED_BUNDLES = new Map<AppLocale, LocaleBundle>([
+  ['zh-CN', ZH_CN_BUNDLE]
+])
+
+const PENDING_LOADS = new Map<AppLocale, Promise<LocaleBundle>>()
+
+const LOCALE_LOADERS: Record<AppLocale, () => Promise<{ default: LocaleBundle }>> = {
+  'zh-CN': async () => ({ default: ZH_CN_BUNDLE }),
+  en: () => import('./locales/en.json') as Promise<{ default: LocaleBundle }>,
+  'zh-TW': () => import('./locales/zh-TW.json') as Promise<{ default: LocaleBundle }>,
+  de: () => import('./locales/de.json') as Promise<{ default: LocaleBundle }>,
+  ja: () => import('./locales/ja.json') as Promise<{ default: LocaleBundle }>,
+  hi: () => import('./locales/hi.json') as Promise<{ default: LocaleBundle }>,
+  fr: () => import('./locales/fr.json') as Promise<{ default: LocaleBundle }>,
+  ru: () => import('./locales/ru.json') as Promise<{ default: LocaleBundle }>,
+  it: () => import('./locales/it.json') as Promise<{ default: LocaleBundle }>,
+  pt: () => import('./locales/pt.json') as Promise<{ default: LocaleBundle }>,
+  ko: () => import('./locales/ko.json') as Promise<{ default: LocaleBundle }>,
+  es: () => import('./locales/es.json') as Promise<{ default: LocaleBundle }>,
+  tr: () => import('./locales/tr.json') as Promise<{ default: LocaleBundle }>,
+  id: () => import('./locales/id.json') as Promise<{ default: LocaleBundle }>,
+  nl: () => import('./locales/nl.json') as Promise<{ default: LocaleBundle }>,
+  ar: () => import('./locales/ar.json') as Promise<{ default: LocaleBundle }>,
+  vi: () => import('./locales/vi.json') as Promise<{ default: LocaleBundle }>
 }
 
 const STORAGE_KEY = 'seahorse_locale_v1'
@@ -143,18 +134,49 @@ function readSavedLocale(): AppLocale | null {
 }
 
 export const currentLocale = ref<AppLocale>(readSavedLocale() ?? detectSystemLocale())
+const bundleRevision = ref(0)
 
-function applyLocale(locale: AppLocale): void {
+async function ensureLocaleBundle(locale: AppLocale): Promise<LocaleBundle> {
+  const cached = LOADED_BUNDLES.get(locale)
+  if (cached) return cached
+  let pending = PENDING_LOADS.get(locale)
+  if (!pending) {
+    const loader = LOCALE_LOADERS[locale] ?? LOCALE_LOADERS['zh-CN']
+    pending = loader()
+      .then((mod) => {
+        const bundle = (mod?.default ?? mod) as LocaleBundle
+        LOADED_BUNDLES.set(locale, bundle)
+        bundleRevision.value += 1
+        return bundle
+      })
+      .catch(() => ZH_CN_BUNDLE)
+      .finally(() => {
+        PENDING_LOADS.delete(locale)
+      })
+    PENDING_LOADS.set(locale, pending)
+  }
+  return pending
+}
+
+function applyLocale(locale: AppLocale): Promise<void> {
   if (typeof document !== 'undefined') {
     document.documentElement.lang = locale
     document.documentElement.dir = isRtlLocale(locale) ? 'rtl' : 'ltr'
   }
-  const bundle = BUNDLES[locale] ?? BUNDLES.en
-  syncDomLocale(locale, bundle.phrases)
+  const cached = LOADED_BUNDLES.get(locale)
+  if (cached) {
+    syncDomLocale(locale, cached.phrases)
+    return Promise.resolve()
+  }
+  return ensureLocaleBundle(locale).then((bundle) => {
+    if (currentLocale.value === locale) {
+      syncDomLocale(locale, bundle.phrases)
+    }
+  })
 }
 
 export function initLocale(): AppLocale {
-  applyLocale(currentLocale.value)
+  void applyLocale(currentLocale.value)
   return currentLocale.value
 }
 
@@ -170,14 +192,14 @@ export function setLocale(locale: string, persist = true): AppLocale {
       // ignore
     }
   }
-  applyLocale(resolved)
+  void applyLocale(resolved)
   return resolved
 }
 
 export async function initLocaleFromHost(): Promise<AppLocale> {
   const saved = readSavedLocale()
   if (saved) {
-    applyLocale(saved)
+    await applyLocale(saved)
     return saved
   }
   try {
@@ -185,25 +207,33 @@ export async function initLocaleFromHost(): Promise<AppLocale> {
     if (tauri?.core?.invoke) {
       const hostLocale = await tauri.core.invoke('get_initial_locale')
       if (hostLocale) {
-        return setLocale(hostLocale, false)
+        const resolved = normalizeLocale(hostLocale)
+        currentLocale.value = resolved
+        await applyLocale(resolved)
+        return resolved
       }
     }
   } catch {
     // fallback to browser locale
   }
-  return initLocale()
+  await applyLocale(currentLocale.value)
+  return currentLocale.value
 }
 
 export function t(key: string): string {
-  const bundle = BUNDLES[currentLocale.value] ?? BUNDLES.en
-  return bundle.common[key] ?? BUNDLES.en.common[key] ?? BUNDLES['zh-CN'].common[key] ?? key
+  void bundleRevision.value
+  const bundle = LOADED_BUNDLES.get(currentLocale.value)
+  const enBundle = LOADED_BUNDLES.get('en')
+  return bundle?.common?.[key] ?? enBundle?.common?.[key] ?? ZH_CN_BUNDLE.common[key] ?? key
 }
 
 export function tp(phrase: string): string {
+  void bundleRevision.value
   const trimmed = phrase.trim()
   if (!trimmed || currentLocale.value === 'zh-CN') return phrase
-  const bundle = BUNDLES[currentLocale.value] ?? BUNDLES.en
-  const translated = bundle.phrases[trimmed] ?? BUNDLES.en.phrases[trimmed]
+  const bundle = LOADED_BUNDLES.get(currentLocale.value)
+  const enBundle = LOADED_BUNDLES.get('en')
+  const translated = bundle?.phrases?.[trimmed] ?? enBundle?.phrases?.[trimmed]
   if (translated && translated !== trimmed) {
     return phrase.replace(trimmed, translated)
   }

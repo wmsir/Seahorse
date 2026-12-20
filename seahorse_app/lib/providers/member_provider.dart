@@ -21,6 +21,8 @@ class MemberProvider extends ChangeNotifier {
   String? _currentTenantId;
   String? get currentTenantId => _currentTenantId;
 
+  int _loadRequestSeq = 0;
+
   MemberProvider({bool autoLoad = false}) {
     final hasToken = (LocalStorage.getString('seahorse_token') ?? '').isNotEmpty;
     if (autoLoad || hasToken) {
@@ -36,17 +38,26 @@ class MemberProvider extends ChangeNotifier {
       _currentTenantId = tenantId;
     }
 
+    final reqSeq = ++_loadRequestSeq;
     _isLoading = true;
     notifyListeners();
 
     _searchQuery = query ?? '';
-    _members = await _service.getMembers(
-      query: query,
-      tenantId: _currentTenantId,
-      storeId: _currentStoreId,
-    );
-    _isLoading = false;
-    notifyListeners();
+    try {
+      final result = await _service.getMembers(
+        query: query,
+        tenantId: _currentTenantId,
+        storeId: _currentStoreId,
+      );
+      if (reqSeq == _loadRequestSeq) {
+        _members = result;
+      }
+    } finally {
+      if (reqSeq == _loadRequestSeq) {
+        _isLoading = false;
+        notifyListeners();
+      }
+    }
   }
 
   /// 快速更新会员余额（如前台收银划扣或充值即时响应）
