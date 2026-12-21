@@ -6,6 +6,7 @@
 # 服务端网络与端口配置
 server:
   port: 8082 # 后端服务运行端口 (默认: 8082)
+  forward-headers-strategy: ${SERVER_FORWARD_HEADERS_STRATEGY:native} # 识别 Nginx X-Forwarded-Proto/For，防止 HTTPS 同源请求被误判为跨域
 
 # Spring 框架核心配置
 spring:
