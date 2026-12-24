@@ -1,7 +1,7 @@
 name: seahorse_app
 description: "海马智慧门店 - 全场景门店履约跨平台移动端 APP (Android / iOS / HarmonyOS)"
 publish_to: 'none'
-version: 1.0.2+3
+version: 1.0.3+4
 
 environment:
   sdk: '>=3.0.0 <4.0.0'

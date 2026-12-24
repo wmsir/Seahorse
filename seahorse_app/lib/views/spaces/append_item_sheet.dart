@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants/constants.dart';
+import '../../core/theme/app_theme.dart';
 import '../../models/product_model.dart';
 import '../../models/space_model.dart';
 import '../../models/staff_model.dart';
@@ -234,12 +235,13 @@ class _AppendItemSheetState extends State<AppendItemSheet> {
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.of(context).size;
+    final surface = context.appSurface;
 
     return Container(
       height: size.height * 0.88,
-      decoration: const BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      decoration: BoxDecoration(
+        color: surface.surface,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
       ),
       child: Column(
         children: [
@@ -247,7 +249,7 @@ class _AppendItemSheetState extends State<AppendItemSheet> {
           _buildSpaceInfoBanner(),
           _buildSearchBar(),
           _buildCategoryFilter(),
-          const Divider(height: 1, color: AppColors.border),
+          Divider(height: 1, color: surface.border),
           Expanded(
             child: _isLoading
                 ? const Center(child: CircularProgressIndicator())

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants/constants.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/utils/app_feedback.dart';
 import '../../core/utils/formatters.dart';
 import '../../models/space_model.dart';
 import '../../models/product_model.dart';
@@ -30,6 +32,7 @@ class _OpenSpaceSheetState extends State<OpenSpaceSheet> {
   List<ProductModel> _productList = [];
   ProductModel? _selectedProduct;
   StaffModel? _selectedStaff;
+  bool _isSubmitting = false;
 
   @override
   void initState() {
@@ -124,19 +127,16 @@ class _OpenSpaceSheetState extends State<OpenSpaceSheet> {
   }
 
   void _submit() async {
+    if (_isSubmitting) return;
     if (_peopleCount < 1) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('同行人数不能少于1人')),
-      );
+      AppFeedback.warning(context, '同行人数不能少于 1 人');
       return;
     }
 
     final name = _customerNameCtrl.text.trim();
     final phone = _phoneCtrl.text.trim();
     if (name.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('请输入客户名称')),
-      );
+      AppFeedback.warning(context, '请输入顾客姓名或尊称');
       return;
     }
 
@@ -147,40 +147,47 @@ class _OpenSpaceSheetState extends State<OpenSpaceSheet> {
     final productTitle = _selectedProduct?.title ?? '';
     final productPrice = _selectedProduct?.price ?? 0.0;
 
-    final ok = await spaceProv.openSession(
-      storeId: store.currentStoreId,
-      spaceId: widget.space.id,
-      customerName: name,
-      phone: phone,
-      technicianName: staffName,
-      serviceItemName: productTitle,
-      servicePrice: productPrice,
-      serviceProductId: _selectedProduct?.id,
-      peopleCount: _peopleCount,
-    );
-
-    if (ok && mounted) {
-      Navigator.pop(context, true);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('【${widget.space.spaceName}】开台成功！已派工：$staffName'),
-          backgroundColor: AppColors.success,
-        ),
+    setState(() => _isSubmitting = true);
+    bool ok = false;
+    try {
+      ok = await spaceProv.openSession(
+        storeId: store.currentStoreId,
+        spaceId: widget.space.id,
+        customerName: name,
+        phone: phone,
+        technicianName: staffName,
+        serviceItemName: productTitle,
+        servicePrice: productPrice,
+        serviceProductId: _selectedProduct?.id,
+        peopleCount: _peopleCount,
       );
+    } finally {
+      if (mounted) {
+        setState(() => _isSubmitting = false);
+      }
+    }
+
+    if (!mounted) return;
+    if (ok) {
+      Navigator.pop(context, true);
+      AppFeedback.success(context, '【${widget.space.spaceName}】开台成功，已派工：$staffName');
+    } else {
+      AppFeedback.error(context, '开台提交失败，请检查网络连接后重试');
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final surface = context.appSurface;
     return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      decoration: BoxDecoration(
+        color: surface.surface,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
       ),
       padding: EdgeInsets.only(
         left: 20,
         right: 20,
-        top: 20,
+        top: 12,
         bottom: MediaQuery.of(context).viewInsets.bottom + 24,
       ),
       child: SingleChildScrollView(
@@ -188,26 +195,39 @@ class _OpenSpaceSheetState extends State<OpenSpaceSheet> {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
+            Center(
+              child: Container(
+                width: 38,
+                height: 4,
+                margin: const EdgeInsets.only(bottom: 12),
+                decoration: BoxDecoration(
+                  color: surface.border,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '🏨 开台入座 · ${widget.space.spaceName}',
-                      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '区域：${widget.space.floorZone} · 最多可容纳 ${widget.space.capacity} 人',
-                      style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
-                    ),
-                  ],
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '开台入座 · ${widget.space.spaceName}',
+                        style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: surface.textPrimary),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '区域：${widget.space.floorZone} · 额定容纳 ${widget.space.capacity} 人',
+                        style: TextStyle(fontSize: 12, color: surface.textMuted),
+                      ),
+                    ],
+                  ),
                 ),
                 IconButton(
                   icon: const Icon(Icons.close),
-                  onPressed: () => Navigator.pop(context),
+                  onPressed: _isSubmitting ? null : () => Navigator.pop(context),
                 ),
               ],
             ),
@@ -387,22 +407,25 @@ class _OpenSpaceSheetState extends State<OpenSpaceSheet> {
                     ...[1, 2, 3, 4, 5, 6].map((count) {
                       final isSelected = _peopleCount == count;
                       return ChoiceChip(
-                        label: Text('$count人', style: TextStyle(fontSize: 11, color: isSelected ? Colors.white : AppColors.textPrimary)),
+                        label: Text('$count人', style: TextStyle(fontSize: 11.5, color: isSelected ? Colors.white : surface.textPrimary)),
                         selected: isSelected,
                         selectedColor: AppColors.primary,
-                        backgroundColor: Colors.grey.shade100,
+                        backgroundColor: surface.surfaceMuted,
                         visualDensity: VisualDensity.compact,
                         materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                         onSelected: (selected) {
-                          if (selected) setState(() => _peopleCount = count);
+                          if (selected) {
+                            AppFeedback.selection();
+                            setState(() => _peopleCount = count);
+                          }
                         },
                       );
                     }),
                     ChoiceChip(
-                      label: Text(_peopleCount > 6 ? '$_peopleCount人(自定)' : '更多...', style: TextStyle(fontSize: 11, color: _peopleCount > 6 ? Colors.white : AppColors.textPrimary)),
+                      label: Text(_peopleCount > 6 ? '$_peopleCount人(自定)' : '更多...', style: TextStyle(fontSize: 11.5, color: _peopleCount > 6 ? Colors.white : surface.textPrimary)),
                       selected: _peopleCount > 6,
                       selectedColor: AppColors.primary,
-                      backgroundColor: Colors.grey.shade100,
+                      backgroundColor: surface.surfaceMuted,
                       visualDensity: VisualDensity.compact,
                       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       onSelected: (_) => _showPeopleCountInputDialog(),
@@ -417,13 +440,23 @@ class _OpenSpaceSheetState extends State<OpenSpaceSheet> {
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                onPressed: _submit,
+                onPressed: _isSubmitting ? null : _submit,
                 style: ElevatedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 14),
                 ),
-                child: Text(_selectedProduct != null
-                    ? '确认立即开台并派工 (${Formatters.currency(_selectedProduct!.price)})'
-                    : '确认立即开台并派工 (无预选项目)'),
+                child: _isSubmitting
+                    ? const Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)),
+                          SizedBox(width: 8),
+                          Text('正在开台派工...'),
+                        ],
+                      )
+                    : Text(_selectedProduct != null
+                        ? '确认立即开台并派工 (${Formatters.currency(_selectedProduct!.price)})'
+                        : '确认立即开台并派工 (无预选项目)'),
               ),
             ),
           ],

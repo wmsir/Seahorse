@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../core/constants/constants.dart';
+import '../../core/theme/app_theme.dart';
 import '../../services/notice_service.dart';
 
 /// 门店规章制度与运营规范全文查阅与强提醒底部弹窗
@@ -13,10 +14,11 @@ class NoticeDetailModal {
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (ctx) {
+        final surface = ctx.appSurface;
         return Container(
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+          decoration: BoxDecoration(
+            color: surface.surface,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
           ),
           child: DraggableScrollableSheet(
             initialChildSize: 0.75,

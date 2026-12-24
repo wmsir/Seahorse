@@ -3,6 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
 import 'core/network/api_client.dart';
 import 'core/theme/app_theme.dart';
+import 'core/theme/theme_controller.dart';
 import 'l10n/app_localizations.dart';
 import 'providers/auth_provider.dart';
 import 'providers/store_provider.dart';
@@ -21,12 +22,13 @@ class SeahorseApp extends StatefulWidget {
   State<SeahorseApp> createState() => _SeahorseAppState();
 }
 
-class _SeahorseAppState extends State<SeahorseApp> {
+class _SeahorseAppState extends State<SeahorseApp> with WidgetsBindingObserver {
   final AuthProvider _authProvider = AuthProvider();
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     ApiClient.onUnauthorized = (message) {
       NotificationPollService().stopPolling();
       _authProvider.logout();
@@ -48,7 +50,15 @@ class _SeahorseAppState extends State<SeahorseApp> {
   }
 
   @override
+  void didChangePlatformBrightness() {
+    ThemeController.instance.syncSystemOverlay(
+      WidgetsBinding.instance.platformDispatcher.platformBrightness,
+    );
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     ApiClient.onUnauthorized = null;
     _authProvider.dispose();
     super.dispose();
@@ -66,16 +76,23 @@ class _SeahorseAppState extends State<SeahorseApp> {
         ChangeNotifierProvider(create: (_) => MemberProvider()),
       ],
       child: AnimatedBuilder(
-        animation: LocaleController.instance,
+        animation: Listenable.merge([
+          LocaleController.instance,
+          ThemeController.instance,
+        ]),
         builder: (context, _) {
           final l10n = LocaleController.instance;
+          final themeCtrl = ThemeController.instance;
+          themeCtrl.syncSystemOverlay(
+            WidgetsBinding.instance.platformDispatcher.platformBrightness,
+          );
           return MaterialApp(
             navigatorKey: ApiClient.navigatorKey,
             title: l10n.t('appName'),
             debugShowCheckedModeBanner: false,
             theme: AppTheme.lightTheme,
             darkTheme: AppTheme.darkTheme,
-            themeMode: ThemeMode.system,
+            themeMode: themeCtrl.themeMode,
             locale: l10n.flutterLocale,
             supportedLocales: LocaleController.flutterLocales,
             localizationsDelegates: const [

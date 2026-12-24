@@ -31,8 +31,11 @@ class PlatformInfoUtils {
     return 'HarmonyOS NEXT 鸿蒙版';
   }
 
+  /// 当前应用权威版本号（全端统一源）
+  static const String currentVersion = '1.0.3';
+
   /// 动态获取平台专属版本字符串（严禁跨平台错标）
-  static String getFullVersionString({String version = '1.0.0'}) {
+  static String getFullVersionString({String version = currentVersion}) {
     final platform = getPlatformName();
     return 'Seahorse Store v$version ($platform 正式版)';
   }

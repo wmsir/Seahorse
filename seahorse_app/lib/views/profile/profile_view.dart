@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants/constants.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/utils/app_feedback.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/store_provider.dart';
 import 'tabs/store_overview_tab.dart';
@@ -84,39 +86,47 @@ class _ProfileViewState extends State<ProfileView> with TickerProviderStateMixin
 
   void _showStoreSwitcher(BuildContext context) {
     final storeProv = context.read<StoreProvider>();
+    final surface = context.appSurface;
     showModalBottomSheet(
       context: context,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      showDragHandle: true,
       builder: (ctx) {
-        return Container(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('🏬 切换当前经营门店', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 14),
-              ...storeProv.stores.map((s) {
-                final isSelected = s.storeId == storeProv.currentStoreId;
-                return ListTile(
-                  leading: Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: isSelected ? AppColors.primary.withOpacity(0.15) : AppColors.background,
-                      borderRadius: BorderRadius.circular(8),
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('切换当前经营门店', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: surface.textPrimary)),
+                const SizedBox(height: 12),
+                ...storeProv.stores.map((s) {
+                  final isSelected = s.storeId == storeProv.currentStoreId;
+                  return ListTile(
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    tileColor: isSelected ? AppColors.primary.withOpacity(0.08) : null,
+                    leading: Container(
+                      width: 40,
+                      height: 40,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: isSelected ? AppColors.primary.withOpacity(0.15) : surface.surfaceMuted,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(s.industry.emoji, style: const TextStyle(fontSize: 18)),
                     ),
-                    child: Text(s.industry.emoji, style: const TextStyle(fontSize: 18)),
-                  ),
-                  title: Text(s.storeName, style: TextStyle(fontWeight: isSelected ? FontWeight.bold : FontWeight.normal)),
-                  subtitle: Text('${s.industryCategoryName} · ${s.address}', maxLines: 1, overflow: TextOverflow.ellipsis),
-                  trailing: isSelected ? const Icon(Icons.check_circle, color: AppColors.primary) : null,
-                  onTap: () async {
-                    Navigator.pop(ctx);
-                    await storeProv.switchStore(s.storeId, context: context);
-                  },
-                );
-              }),
-            ],
+                    title: Text(s.storeName, style: TextStyle(fontWeight: isSelected ? FontWeight.bold : FontWeight.normal, color: surface.textPrimary)),
+                    subtitle: Text('${s.industryCategoryName} · ${s.address}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: surface.textMuted)),
+                    trailing: isSelected ? const Icon(Icons.check_circle, color: AppColors.primary) : null,
+                    onTap: () async {
+                      AppFeedback.selection();
+                      Navigator.pop(ctx);
+                      await storeProv.switchStore(s.storeId, context: context);
+                    },
+                  );
+                }),
+              ],
+            ),
           ),
         );
       },
@@ -127,6 +137,9 @@ class _ProfileViewState extends State<ProfileView> with TickerProviderStateMixin
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
     final store = context.watch<StoreProvider>();
+    final surface = context.appSurface;
+    final isDark = context.isDarkTheme;
+    final accentPrimary = isDark ? AppColors.primaryLight : AppColors.primary;
     final current = store.currentStore;
     final isManager = _isManager(auth);
     final isCashier = _isCashier(auth);
@@ -184,14 +197,14 @@ class _ProfileViewState extends State<ProfileView> with TickerProviderStateMixin
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(46),
           child: Container(
-            color: Colors.white,
+            color: surface.surface,
             child: TabBar(
               controller: _tabController,
               isScrollable: true,
               tabAlignment: TabAlignment.start,
-              labelColor: AppColors.primary,
-              unselectedLabelColor: AppColors.textSecondary,
-              indicatorColor: AppColors.primary,
+              labelColor: accentPrimary,
+              unselectedLabelColor: surface.textSecondary,
+              indicatorColor: accentPrimary,
               indicatorWeight: 3,
               labelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
               unselectedLabelStyle: const TextStyle(fontSize: 13),

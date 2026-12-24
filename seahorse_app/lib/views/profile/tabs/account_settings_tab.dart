@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import '../../../core/constants/constants.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/server_config.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/theme_controller.dart';
+import '../../../core/utils/app_feedback.dart';
 import '../../../core/utils/platform_info.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../providers/auth_provider.dart';
@@ -179,43 +182,129 @@ class AccountSettingsTab extends StatelessWidget {
             ),
           ],
 
-          // 1.5 界面语言切换（16 语言 / 17 区域原生名称，支持阿拉伯语 RTL 热更新）
+          // 1.5 界面语言与外观体验设置
           AnimatedBuilder(
-            animation: LocaleController.instance,
+            animation: Listenable.merge([
+              LocaleController.instance,
+              ThemeController.instance,
+            ]),
             builder: (context, _) {
               final l10n = LocaleController.instance;
+              final themeCtrl = ThemeController.instance;
+              final surface = context.appSurface;
+              final isDark = context.isDarkTheme;
+              final accentPrimary = isDark ? AppColors.primaryLight : AppColors.primary;
+
               return Card(
                 margin: const EdgeInsets.only(bottom: 16),
-                elevation: 1.5,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                child: ListTile(
-                  leading: const Icon(Icons.language, color: AppColors.primary),
-                  title: Text(
-                    l10n.t('languageSection'),
-                    style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
-                  ),
-                  subtitle: Text(
-                    l10n.t('languageHint'),
-                    style: const TextStyle(fontSize: 11),
-                  ),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        l10n.isFollowingSystem
-                            ? '${l10n.t('languageFollowSystem')} (${l10n.currentNativeName})'
-                            : l10n.currentNativeName,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: AppColors.primary,
-                          fontWeight: FontWeight.w600,
-                        ),
+                child: Column(
+                  children: [
+                    ListTile(
+                      leading: Icon(Icons.language, color: accentPrimary),
+                      title: Text(
+                        l10n.t('languageSection'),
+                        style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
                       ),
-                      const SizedBox(width: 4),
-                      const Icon(Icons.chevron_right),
-                    ],
-                  ),
-                  onTap: () => _showLanguagePicker(context),
+                      subtitle: Text(
+                        l10n.t('languageHint'),
+                        style: const TextStyle(fontSize: 11.5),
+                      ),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            l10n.isFollowingSystem
+                                ? '${l10n.t('languageFollowSystem')} (${l10n.currentNativeName})'
+                                : l10n.currentNativeName,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: accentPrimary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          const Icon(Icons.chevron_right),
+                        ],
+                      ),
+                      onTap: () => _showLanguagePicker(context),
+                    ),
+                    const Divider(height: 1),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(Icons.dark_mode_outlined, color: accentPrimary, size: 22),
+                              const SizedBox(width: 14),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      '外观显示模式',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                        fontSize: 15,
+                                        color: surface.textPrimary,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      '夜间门店营业可切换深色模式护眼',
+                                      style: TextStyle(fontSize: 11.5, color: surface.textMuted),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                          SizedBox(
+                            width: double.infinity,
+                            child: SegmentedButton<ThemeMode>(
+                              segments: const [
+                                ButtonSegment<ThemeMode>(
+                                  value: ThemeMode.system,
+                                  label: Text('跟随系统', style: TextStyle(fontSize: 12)),
+                                  icon: Icon(Icons.brightness_auto_outlined, size: 15),
+                                ),
+                                ButtonSegment<ThemeMode>(
+                                  value: ThemeMode.light,
+                                  label: Text('浅色', style: TextStyle(fontSize: 12)),
+                                  icon: Icon(Icons.light_mode_outlined, size: 15),
+                                ),
+                                ButtonSegment<ThemeMode>(
+                                  value: ThemeMode.dark,
+                                  label: Text('深色', style: TextStyle(fontSize: 12)),
+                                  icon: Icon(Icons.dark_mode_outlined, size: 15),
+                                ),
+                              ],
+                              selected: {themeCtrl.themeMode},
+                              onSelectionChanged: (next) {
+                                if (next.isEmpty) return;
+                                AppFeedback.selection();
+                                themeCtrl.setThemeMode(next.first);
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Divider(height: 1),
+                    SwitchListTile(
+                      secondary: Icon(Icons.vibration_rounded, color: accentPrimary),
+                      title: const Text('操作触感反馈', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
+                      subtitle: const Text('点单加减、切换页签与开台确认时提供轻震动反馈', style: TextStyle(fontSize: 11.5)),
+                      value: themeCtrl.hapticsEnabled,
+                      activeColor: AppColors.primary,
+                      onChanged: (val) async {
+                        await themeCtrl.setHapticsEnabled(val);
+                        if (val) AppFeedback.selection();
+                      },
+                    ),
+                  ],
                 ),
               );
             },
@@ -444,17 +533,32 @@ class AccountSettingsTab extends StatelessWidget {
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: ElevatedButton.icon(
-                  icon: const Icon(Icons.logout),
-                  label: const Text('退出登录'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.white,
+                child: OutlinedButton.icon(
+                  icon: const Icon(Icons.logout, color: AppColors.error),
+                  label: const Text('退出登录', style: TextStyle(color: AppColors.error, fontWeight: FontWeight.bold)),
+                  style: OutlinedButton.styleFrom(
                     foregroundColor: AppColors.error,
                     side: const BorderSide(color: AppColors.error),
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   ),
                   onPressed: () async {
+                    final confirmed = await showDialog<bool>(
+                      context: context,
+                      builder: (ctx) => AlertDialog(
+                        title: const Text('确认退出当前账号？', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                        content: Text('退出后将停止本机语音播报监听，如需交接班可重新登录其他员工账号。'),
+                        actions: [
+                          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('取消')),
+                          ElevatedButton(
+                            style: ElevatedButton.styleFrom(backgroundColor: AppColors.error, foregroundColor: Colors.white),
+                            onPressed: () => Navigator.pop(ctx, true),
+                            child: const Text('确认退出'),
+                          ),
+                        ],
+                      ),
+                    );
+                    if (confirmed != true || !context.mounted) return;
                     await auth.logout();
                     if (context.mounted) {
                       Navigator.of(context).pushAndRemoveUntil(

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants/constants.dart';
 import '../../core/network/api_client.dart';
+import '../../core/utils/app_feedback.dart';
 import '../../providers/member_provider.dart';
 import '../../providers/store_provider.dart';
 
@@ -23,6 +24,7 @@ class _MemberCreateDialogState extends State<MemberCreateDialog> {
   String _deductMode = 'PROPORTIONAL';
   List<Map<String, dynamic>> _chargeOptions = [];
   int? _selectedOptionId;
+  bool _isSubmitting = false;
 
   @override
   void initState() {
@@ -66,18 +68,26 @@ class _MemberCreateDialogState extends State<MemberCreateDialog> {
   }
 
   void _submit() async {
+    if (_isSubmitting) return;
     final name = _nameCtrl.text.trim();
     final phone = _phoneCtrl.text.trim();
     final balance = double.tryParse(_balanceCtrl.text.trim()) ?? 0.0;
     final gift = double.tryParse(_giftCtrl.text.trim()) ?? 0.0;
 
     if (name.isEmpty || phone.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('请完整填写会员姓名与手机号码')),
-      );
+      AppFeedback.warning(context, '请完整填写会员姓名与手机号码');
+      return;
+    }
+    if (!RegExp(r'^1\d{10}$').hasMatch(phone)) {
+      AppFeedback.warning(context, '请输入正确的 11 位手机号码');
+      return;
+    }
+    if (balance < 0 || gift < 0) {
+      AppFeedback.warning(context, '首充本金与赠送金不能为负数');
       return;
     }
 
+    setState(() => _isSubmitting = true);
     try {
       final memberProv = context.read<MemberProvider>();
       final store = context.read<StoreProvider>();
@@ -95,18 +105,15 @@ class _MemberCreateDialogState extends State<MemberCreateDialog> {
 
       if (mounted) {
         Navigator.pop(context);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('新会员【${m.name}】(${m.memberNo}) 办理成功并已同步！'),
-            backgroundColor: AppColors.success,
-          ),
-        );
+        AppFeedback.success(context, '新会员【${m.name}】(${m.memberNo}) 办理成功并已同步');
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('办理会员失败: $e'), backgroundColor: AppColors.error),
-        );
+        AppFeedback.error(context, '办理会员失败: ${e.toString().replaceFirst('Exception: ', '')}');
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isSubmitting = false);
       }
     }
   }
@@ -128,7 +135,7 @@ class _MemberCreateDialogState extends State<MemberCreateDialog> {
                   const Text('👤 新建会员建档', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                   IconButton(
                     icon: const Icon(Icons.close),
-                    onPressed: () => Navigator.pop(context),
+                    onPressed: _isSubmitting ? null : () => Navigator.pop(context),
                   ),
                 ],
               ),
@@ -310,13 +317,23 @@ class _MemberCreateDialogState extends State<MemberCreateDialog> {
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
-                  onPressed: _submit,
+                  onPressed: _isSubmitting ? null : _submit,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primary,
                     padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   ),
-                  child: const Text('确认办理开卡', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.white)),
+                  child: _isSubmitting
+                      ? const Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)),
+                            SizedBox(width: 8),
+                            Text('正在建档同步...', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.white)),
+                          ],
+                        )
+                      : const Text('确认办理开卡', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.white)),
                 ),
               ),
             ],

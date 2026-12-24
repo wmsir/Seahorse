@@ -3,6 +3,7 @@ import 'dart:io' show Platform;
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import '../storage/local_storage.dart';
+import '../utils/platform_info.dart';
 
 class ApiClient {
   static final ApiClient _instance = ApiClient._internal();
@@ -96,7 +97,7 @@ class ApiClient {
         final String deviceDesc = Platform.isAndroid ? 'Android-App' : (Platform.isIOS ? 'iOS-App' : 'MobileApp');
         options.headers['X-Client-Platform'] = platformName;
         options.headers['X-Device-Type'] = deviceDesc;
-        options.headers['User-Agent'] = 'SeahorseApp/1.0.2 ($platformName)';
+        options.headers['User-Agent'] = 'SeahorseApp/${PlatformInfoUtils.currentVersion} ($platformName)';
 
         return handler.next(options);
       },

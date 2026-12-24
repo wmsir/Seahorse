@@ -17,20 +17,20 @@
 
 .bar-hint {
   font-size: 20rpx;
-  color: #38bdf8;
+  color: #5eead4;
   margin-top: 4rpx;
   display: block;
 }
 
 .bar-status {
-  background-color: #0284c7;
+  background-color: #0d9488;
   font-size: 22rpx;
   padding: 6rpx 16rpx;
   border-radius: 20rpx;
 }
 
 .menu-container {
-  padding-bottom: 140rpx;
+  padding-bottom: calc(156rpx + env(safe-area-inset-bottom));
 }
 
 .product-item {
@@ -62,8 +62,8 @@
 }
 
 .add-cart-btn {
-  background-color: #e0f2fe;
-  color: #0284c7;
+  background-color: #ccfbf1;
+  color: #0f766e;
   font-size: 24rpx;
   font-weight: 600;
   border-radius: 30rpx;
@@ -79,12 +79,12 @@
 }
 
 .step-btn {
-  width: 52rpx;
-  height: 52rpx;
-  line-height: 52rpx;
+  width: 56rpx;
+  height: 56rpx;
+  line-height: 56rpx;
   padding: 0;
   margin: 0;
-  border-radius: 26rpx;
+  border-radius: 28rpx;
   background-color: #f1f5f9;
   color: #0f172a;
   font-size: 28rpx;
@@ -92,7 +92,7 @@
 }
 
 .step-add {
-  background-color: #0284c7;
+  background-color: #0d9488;
   color: #ffffff;
 }
 
@@ -123,7 +123,7 @@
   right: 0;
   background-color: #fff;
   border-top: 1rpx solid #e2e8f0;
-  padding: 20rpx 28rpx;
+  padding: 20rpx 28rpx calc(20rpx + env(safe-area-inset-bottom));
   display: flex;
   justify-content: space-between;
   align-items: center;

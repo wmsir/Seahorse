@@ -17,6 +17,14 @@ class CashierProvider extends ChangeNotifier {
   final List<OrderLineItem> _cartItems = [];
   List<OrderLineItem> get cartItems => _cartItems;
 
+  int get totalCartQuantity =>
+      _cartItems.fold<int>(0, (sum, item) => sum + item.quantity);
+
+  int quantityOfProduct(int productId) {
+    final idx = _cartItems.indexWhere((i) => i.id == productId);
+    return idx == -1 ? 0 : _cartItems[idx].quantity;
+  }
+
   int? _selectedSpaceId;
   int? get selectedSpaceId => _selectedSpaceId;
 

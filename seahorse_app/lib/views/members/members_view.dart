@@ -4,10 +4,13 @@ import 'package:provider/provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import '../../core/constants/constants.dart';
 import '../../core/constants/member_level_helper.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/utils/app_feedback.dart';
 import '../../core/utils/formatters.dart';
 import '../../models/member_model.dart';
 import '../../providers/member_provider.dart';
 import '../../providers/store_provider.dart';
+import '../../widgets/app_skeleton.dart';
 import '../../widgets/empty_state.dart';
 import '../scanner/camera_scanner_view.dart';
 import 'member_create_dialog.dart';
@@ -24,9 +27,20 @@ class MembersView extends StatefulWidget {
 
 class _MembersViewState extends State<MembersView> {
   final _searchCtrl = TextEditingController();
+  String _selectedTier = 'ALL';
   String? _lastStoreId;
   StoreProvider? _storeProvider;
   Timer? _searchDebounce;
+
+  static const List<Map<String, String>> _tierFilters = [
+    {'key': 'ALL', 'label': '全部会员'},
+    {'key': 'DIAMOND', 'label': '黑钻'},
+    {'key': 'PLATINUM', 'label': '白金'},
+    {'key': 'VIP', 'label': '尊享VIP'},
+    {'key': 'GOLD', 'label': '黄金'},
+    {'key': 'SILVER', 'label': '银卡'},
+    {'key': 'REGULAR', 'label': '普卡'},
+  ];
 
   @override
   void initState() {
@@ -68,7 +82,40 @@ class _MembersViewState extends State<MembersView> {
     super.dispose();
   }
 
+  bool _matchesTier(MemberModel m) {
+    if (_selectedTier == 'ALL') return true;
+    final raw = m.rawLevel.toUpperCase();
+    final name = m.levelName;
+    switch (_selectedTier) {
+      case 'DIAMOND':
+        return raw.contains('DIAMOND') || name.contains('钻') || name.contains('黑金');
+      case 'PLATINUM':
+        return raw.contains('PLATINUM') || name.contains('白金') || name.contains('铂金');
+      case 'VIP':
+        return (raw == 'VIP' || (raw.contains('VIP') && !raw.contains('GOLD')) || name.contains('尊享')) &&
+            !name.contains('钻') &&
+            !name.contains('白金');
+      case 'GOLD':
+        return raw.contains('GOLD') || (name.contains('金') && !name.contains('白金') && !name.contains('黑金'));
+      case 'SILVER':
+        return raw.contains('SILVER') || name.contains('银');
+      case 'REGULAR':
+        return !raw.contains('DIAMOND') &&
+            !raw.contains('PLATINUM') &&
+            !raw.contains('GOLD') &&
+            !raw.contains('SILVER') &&
+            raw != 'VIP' &&
+            !name.contains('钻') &&
+            !name.contains('金') &&
+            !name.contains('银') &&
+            !name.contains('尊享');
+      default:
+        return true;
+    }
+  }
+
   void _openCreateMemberDialog() {
+    AppFeedback.selection();
     showDialog(
       context: context,
       builder: (_) => const MemberCreateDialog(),
@@ -76,6 +123,7 @@ class _MembersViewState extends State<MembersView> {
   }
 
   void _openMemberDetailDialog(MemberModel member) {
+    AppFeedback.selection();
     showDialog(
       context: context,
       builder: (_) => MemberDetailDialog(member: member),
@@ -83,6 +131,7 @@ class _MembersViewState extends State<MembersView> {
   }
 
   void _openRechargeDialog(MemberModel member) {
+    AppFeedback.selection();
     showDialog(
       context: context,
       builder: (_) => MemberRechargeDialog(member: member),
@@ -96,6 +145,7 @@ class _MembersViewState extends State<MembersView> {
   void _showMemberQrCodeDialog(MemberModel member) {
     final qrData = 'SEAHORSE:MEMBER:${member.phone}';
     final style = _getMemberLevelStyle(member.levelName);
+    final surface = context.appSurface;
 
     showDialog(
       context: context,
@@ -118,7 +168,7 @@ class _MembersViewState extends State<MembersView> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(member.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                  Text(member.name, style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: surface.textPrimary)),
                   Text(
                     '${member.levelName} · ${member.memberNo}',
                     style: TextStyle(fontSize: 12, color: style.badgeColor, fontWeight: FontWeight.w600),
@@ -159,16 +209,16 @@ class _MembersViewState extends State<MembersView> {
                   const SizedBox(height: 12),
                   Text(
                     '卡号/手机: ${member.phone}',
-                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, letterSpacing: 1),
+                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, letterSpacing: 1, color: Color(0xFF0F172A)),
                   ),
                 ],
               ),
             ),
             const SizedBox(height: 14),
             Text(
-              '📱 跨端通用会员码 · 支持在手机APP扫码与收银台盒子快速识读',
+              '跨端通用会员码 · 支持手机端扫码与收银台盒子快速识读',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+              style: TextStyle(fontSize: 11.5, color: surface.textMuted),
             ),
           ],
         ),
@@ -198,13 +248,9 @@ class _MembersViewState extends State<MembersView> {
         }
         _searchCtrl.text = cleanCode;
         if (mounted) {
+          setState(() => _selectedTier = 'ALL');
           context.read<MemberProvider>().loadMembers(query: cleanCode);
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('已识别会员码：$cleanCode，正在检索会员档案...'),
-              backgroundColor: AppColors.primary,
-            ),
-          );
+          AppFeedback.showToast(context, '已识别会员码：$cleanCode，正在检索会员档案', icon: Icons.qr_code_scanner_rounded);
         }
       }
     }
@@ -213,135 +259,215 @@ class _MembersViewState extends State<MembersView> {
   @override
   Widget build(BuildContext context) {
     final memberProv = context.watch<MemberProvider>();
+    final surface = context.appSurface;
+    final isDark = context.isDarkTheme;
+    final accentPrimary = isDark ? AppColors.primaryLight : AppColors.primary;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('会员中心与储值次卡'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.qr_code_scanner),
-            tooltip: '扫码查会员',
-            onPressed: _scanMemberCard,
-          ),
-          IconButton(
-            icon: const Icon(Icons.person_add_alt_1),
-            tooltip: '新增会员',
-            onPressed: _openCreateMemberDialog,
-          ),
-        ],
-      ),
-      body: Column(
-        children: [
-          // 搜索栏
-          Container(
-            color: Colors.white,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            child: TextField(
-              controller: _searchCtrl,
-              decoration: InputDecoration(
-                hintText: '搜索会员姓名、手机号或会员卡号...',
-                prefixIcon: const Icon(Icons.search, size: 20),
-                suffixIcon: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (_searchCtrl.text.isNotEmpty)
-                      IconButton(
-                        icon: const Icon(Icons.clear, size: 18),
-                        onPressed: () {
-                          _searchDebounce?.cancel();
-                          _searchCtrl.clear();
-                          setState(() {});
-                          memberProv.loadMembers();
-                        },
+    final visibleMembers = memberProv.members.where(_matchesTier).toList();
+    final totalBalance = visibleMembers.fold<double>(0.0, (sum, m) => sum + m.balance);
+    final hasFilter = _selectedTier != 'ALL' || _searchCtrl.text.trim().isNotEmpty;
+
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onTap: () => FocusScope.of(context).unfocus(),
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('会员中心与储值次卡'),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.qr_code_scanner_rounded),
+              tooltip: '扫码查会员',
+              onPressed: _scanMemberCard,
+            ),
+            IconButton(
+              icon: const Icon(Icons.person_add_alt_1_rounded),
+              tooltip: '新增会员',
+              onPressed: _openCreateMemberDialog,
+            ),
+          ],
+        ),
+        body: Column(
+          children: [
+            // 搜索栏 + 会员等级快捷筛选 + 资产摘要条
+            Container(
+              color: surface.surface,
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TextField(
+                    controller: _searchCtrl,
+                    decoration: InputDecoration(
+                      hintText: '搜索会员姓名、手机号或会员卡号...',
+                      prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                      suffixIcon: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (_searchCtrl.text.isNotEmpty)
+                            IconButton(
+                              icon: const Icon(Icons.clear_rounded, size: 18),
+                              tooltip: '清空搜索',
+                              onPressed: () {
+                                _searchDebounce?.cancel();
+                                _searchCtrl.clear();
+                                setState(() {});
+                                memberProv.loadMembers();
+                              },
+                            ),
+                          IconButton(
+                            icon: Icon(Icons.qr_code_scanner_rounded, size: 20, color: accentPrimary),
+                            tooltip: '扫码识别',
+                            onPressed: _scanMemberCard,
+                          ),
+                        ],
                       ),
-                    IconButton(
-                      icon: const Icon(Icons.qr_code_scanner, size: 20, color: AppColors.primary),
-                      tooltip: '扫码识别',
-                      onPressed: _scanMemberCard,
+                      contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 12),
+                    ),
+                    onChanged: (val) {
+                      setState(() {});
+                      _searchDebounce?.cancel();
+                      _searchDebounce = Timer(const Duration(milliseconds: 300), () {
+                        if (!mounted) return;
+                        context.read<MemberProvider>().loadMembers(query: val);
+                      });
+                    },
+                  ),
+                  const SizedBox(height: 8),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: _tierFilters.map((tf) {
+                        final key = tf['key']!;
+                        final isSelected = _selectedTier == key;
+                        return Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: ChoiceChip(
+                            label: Text(tf['label']!, style: const TextStyle(fontSize: 12)),
+                            selected: isSelected,
+                            onSelected: (_) {
+                              AppFeedback.selection();
+                              setState(() => _selectedTier = key);
+                            },
+                            labelStyle: TextStyle(
+                              color: isSelected ? accentPrimary : surface.textSecondary,
+                              fontWeight: isSelected ? FontWeight.w700 : FontWeight.normal,
+                            ),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  ),
+                  if (!memberProv.isLoading && memberProv.members.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          '当前筛选 ${visibleMembers.length} 位会员',
+                          style: TextStyle(fontSize: 11.5, color: surface.textMuted),
+                        ),
+                        Text(
+                          '储值合计 ${Formatters.currency(totalBalance)}',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: isDark ? AppColors.goldLight : AppColors.gold,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ],
                     ),
                   ],
-                ),
-                contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 12),
+                ],
               ),
-              onChanged: (val) {
-                setState(() {});
-                _searchDebounce?.cancel();
-                _searchDebounce = Timer(const Duration(milliseconds: 300), () {
-                  if (!mounted) return;
-                  context.read<MemberProvider>().loadMembers(query: val);
-                });
-              },
             ),
-          ),
 
-          const Divider(height: 1, color: AppColors.border),
+            Divider(height: 1, color: surface.border),
 
-          // 会员列表
-          Expanded(
-            child: memberProv.isLoading
-                ? const Center(child: CircularProgressIndicator())
-                : memberProv.members.isEmpty
-                    ? EmptyState(
-                        title: '未找到匹配会员记录',
-                        subtitle: '可尝试变更搜索关键词或新建会员建档',
-                        icon: Icons.people_outline,
-                        actionLabel: '+ 新增会员建档',
-                        onAction: _openCreateMemberDialog,
-                      )
-                    : RefreshIndicator(
-                        onRefresh: () => memberProv.loadMembers(),
-                        child: ListView.separated(
-                          padding: const EdgeInsets.all(12),
-                          itemCount: memberProv.members.length,
-                          separatorBuilder: (_, __) => const SizedBox(height: 10),
-                          itemBuilder: (ctx, idx) {
-                            final m = memberProv.members[idx];
-                            return _buildMemberCard(m);
-                          },
+            // 会员列表
+            Expanded(
+              child: memberProv.isLoading
+                  ? ListView.separated(
+                      padding: const EdgeInsets.all(14),
+                      itemCount: 4,
+                      separatorBuilder: (_, __) => const SizedBox(height: 10),
+                      itemBuilder: (_, __) => const AppSkeletonCard(height: 156),
+                    )
+                  : visibleMembers.isEmpty
+                      ? EmptyState(
+                          title: '未找到匹配会员记录',
+                          subtitle: hasFilter ? '可重置筛选条件查看全部会员，或新建会员建档' : '可点击下方按钮快速新建首位门店会员',
+                          icon: Icons.people_outline,
+                          actionLabel: hasFilter ? '重置筛选' : '新增会员建档',
+                          onAction: hasFilter
+                              ? () {
+                                  _searchCtrl.clear();
+                                  setState(() => _selectedTier = 'ALL');
+                                  memberProv.loadMembers();
+                                }
+                              : _openCreateMemberDialog,
+                        )
+                      : RefreshIndicator(
+                          onRefresh: () => memberProv.loadMembers(query: _searchCtrl.text.trim()),
+                          color: AppColors.primary,
+                          child: ListView.separated(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            padding: const EdgeInsets.all(14),
+                            itemCount: visibleMembers.length,
+                            separatorBuilder: (_, __) => const SizedBox(height: 10),
+                            itemBuilder: (ctx, idx) {
+                              final m = visibleMembers[idx];
+                              return _buildMemberCard(m);
+                            },
+                          ),
                         ),
-                      ),
-          ),
-        ],
+            ),
+          ],
+        ),
       ),
     );
   }
 
   Widget _buildMemberCard(MemberModel member) {
     final style = _getMemberLevelStyle(member.levelName);
-    final isDark = style.isDarkCard;
+    final surface = context.appSurface;
+    final appDark = context.isDarkTheme;
+    final isDarkCard = style.isDarkCard;
 
-    return InkWell(
-      onTap: () => _openMemberDetailDialog(member),
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF0F172A) : Colors.white,
-          gradient: isDark
-              ? const LinearGradient(
-                  colors: [Color(0xFF0F172A), Color(0xFF1E293B)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
+    final cardBg = isDarkCard ? const Color(0xFF0F172A) : surface.surface;
+    final titleColor = isDarkCard ? const Color(0xFFFEF3C7) : surface.textPrimary;
+    final subColor = isDarkCard ? const Color(0xFF94A3B8) : surface.textMuted;
+    final divColor = isDarkCard ? Colors.white12 : surface.borderSubtle;
+
+    return Material(
+      color: cardBg,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(
+          color: isDarkCard
+              ? const Color(0xFFF59E0B)
+              : (appDark ? surface.border : style.borderColor.withOpacity(0.55)),
+          width: isDarkCard ? 1.4 : 1.1,
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => _openMemberDetailDialog(member),
+        child: Container(
+          decoration: isDarkCard
+              ? const BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [Color(0xFF0F172A), Color(0xFF1E293B)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
                 )
               : null,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: isDark ? const Color(0xFFF59E0B) : style.borderColor.withOpacity(0.6),
-            width: isDark ? 1.5 : 1.2,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: isDark ? const Color(0xFFF59E0B).withOpacity(0.12) : style.badgeColor.withOpacity(0.06),
-              blurRadius: 8,
-              offset: const Offset(0, 3),
-            ),
-          ],
-        ),
-        child: Padding(
           padding: const EdgeInsets.all(14.0),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // 头部：姓名、卡号与差异化等级徽章 (自适应弹性布局，杜绝标签溢出显示框)
+              // 头部：姓名、卡号与差异化等级徽章
               Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
@@ -352,17 +478,17 @@ class _MembersViewState extends State<MembersView> {
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             border: Border.all(
-                              color: isDark ? const Color(0xFFF59E0B) : style.primaryColor.withOpacity(0.35),
+                              color: isDarkCard ? const Color(0xFFF59E0B) : style.primaryColor.withOpacity(0.4),
                               width: 1.5,
                             ),
                           ),
                           child: CircleAvatar(
                             radius: 20,
-                            backgroundColor: isDark ? const Color(0xFF1E293B) : style.badgeBgColor,
+                            backgroundColor: isDarkCard ? const Color(0xFF1E293B) : style.badgeBgColor,
                             child: Text(
                               member.name.isNotEmpty ? member.name.substring(0, 1) : '客',
                               style: TextStyle(
-                                color: isDark ? const Color(0xFFFBBF24) : style.badgeTextColor,
+                                color: isDarkCard ? const Color(0xFFFBBF24) : style.badgeTextColor,
                                 fontWeight: FontWeight.bold,
                                 fontSize: 16,
                               ),
@@ -378,52 +504,18 @@ class _MembersViewState extends State<MembersView> {
                                 member.name,
                                 style: TextStyle(
                                   fontSize: 15,
-                                  fontWeight: FontWeight.bold,
-                                  color: isDark ? const Color(0xFFFEF3C7) : AppColors.textPrimary,
+                                  fontWeight: FontWeight.w700,
+                                  color: titleColor,
                                 ),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
                               const SizedBox(height: 2),
-                              Row(
-                                children: [
-                                  Flexible(
-                                    child: Text(
-                                      '${member.memberNo} · ${Formatters.maskPhone(member.phone)}',
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        color: isDark ? const Color(0xFF94A3B8) : AppColors.textMuted,
-                                      ),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                  if (member.phone.isNotEmpty) ...[
-                                    const SizedBox(width: 6),
-                                    InkWell(
-                                      onTap: () => PhoneCaller.call(context, member.phone, targetName: member.name),
-                                      borderRadius: BorderRadius.circular(6),
-                                      child: Container(
-                                        width: 20,
-                                        height: 20,
-                                        alignment: Alignment.center,
-                                        decoration: BoxDecoration(
-                                          color: const Color(0xFF10B981).withOpacity(0.15),
-                                          borderRadius: BorderRadius.circular(6),
-                                          border: Border.all(
-                                            color: const Color(0xFF10B981).withOpacity(0.35),
-                                            width: 0.8,
-                                          ),
-                                        ),
-                                        child: const Icon(
-                                          Icons.phone,
-                                          size: 11,
-                                          color: Color(0xFF10B981),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ],
+                              Text(
+                                '${member.memberNo} · ${Formatters.maskPhone(member.phone)}',
+                                style: TextStyle(fontSize: 12, color: subColor),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
                             ],
                           ),
@@ -431,20 +523,24 @@ class _MembersViewState extends State<MembersView> {
                       ],
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  if (member.phone.isNotEmpty) ...[
+                    IconButton(
+                      icon: const Icon(Icons.phone_in_talk_rounded, size: 17, color: AppColors.success),
+                      tooltip: '呼叫会员电话',
+                      style: IconButton.styleFrom(
+                        backgroundColor: AppColors.success.withOpacity(0.14),
+                        minimumSize: const Size(38, 38),
+                      ),
+                      onPressed: () => PhoneCaller.call(context, member.phone, targetName: member.name),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
                       color: style.badgeBgColor,
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: style.borderColor, width: 1.2),
-                      boxShadow: [
-                        BoxShadow(
-                          color: style.primaryColor.withOpacity(0.08),
-                          blurRadius: 4,
-                          offset: const Offset(0, 1),
-                        ),
-                      ],
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: style.borderColor, width: 1.1),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -460,7 +556,7 @@ class _MembersViewState extends State<MembersView> {
                   ),
                 ],
               ),
-              Divider(height: 20, color: isDark ? Colors.white12 : AppColors.border),
+              Divider(height: 20, color: divColor),
 
               // 资产信息：余额、积分、次卡
               Row(
@@ -470,13 +566,16 @@ class _MembersViewState extends State<MembersView> {
                     '卡内储值余额',
                     Formatters.currency(member.balance),
                     isPrimary: true,
-                    primaryColor: isDark ? const Color(0xFFF59E0B) : style.badgeColor,
-                    isDark: isDark,
+                    primaryColor: isDarkCard
+                        ? const Color(0xFFF59E0B)
+                        : (appDark ? AppColors.primaryLight : style.badgeColor),
+                    isDarkCard: isDarkCard,
+                    surface: surface,
                   ),
-                  Container(width: 1, height: 28, color: isDark ? Colors.white12 : AppColors.border),
-                  _buildAssetItem('积分资产', '${member.points}', isDark: isDark),
-                  Container(width: 1, height: 28, color: isDark ? Colors.white12 : AppColors.border),
-                  _buildAssetItem('可用次卡', '${member.timesCards.length} 张', isDark: isDark),
+                  Container(width: 1, height: 28, color: divColor),
+                  _buildAssetItem('积分资产', '${member.points}', isDarkCard: isDarkCard, surface: surface),
+                  Container(width: 1, height: 28, color: divColor),
+                  _buildAssetItem('可用次卡', '${member.timesCards.length} 张', isDarkCard: isDarkCard, surface: surface),
                 ],
               ),
 
@@ -486,8 +585,8 @@ class _MembersViewState extends State<MembersView> {
                 Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: isDark ? Colors.white.withOpacity(0.06) : AppColors.background,
-                    borderRadius: BorderRadius.circular(8),
+                    color: isDarkCard ? Colors.white.withOpacity(0.06) : surface.surfaceMuted,
+                    borderRadius: BorderRadius.circular(10),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -497,8 +596,24 @@ class _MembersViewState extends State<MembersView> {
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text('🎫 ${c.templateName}', style: TextStyle(fontSize: 12, color: isDark ? Colors.white70 : AppColors.textPrimary)),
-                            Text('剩 ${c.remainingCount}/${c.totalCount} 次', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: isDark ? const Color(0xFFFBBF24) : AppColors.primary)),
+                            Expanded(
+                              child: Text(
+                                c.templateName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontSize: 12, color: isDarkCard ? Colors.white70 : surface.textPrimary),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              '剩 ${c.remainingCount}/${c.totalCount} 次',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                                color: isDarkCard ? const Color(0xFFFBBF24) : (appDark ? AppColors.primaryLight : AppColors.primary),
+                                fontFeatures: const [FontFeature.tabularFigures()],
+                              ),
+                            ),
                           ],
                         ),
                       );
@@ -510,38 +625,41 @@ class _MembersViewState extends State<MembersView> {
               const SizedBox(height: 12),
 
               // 快捷操作：详情/编辑 & 出示会员码 & 储值充值
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
+              Wrap(
+                alignment: WrapAlignment.end,
+                spacing: 8,
+                runSpacing: 8,
                 children: [
                   OutlinedButton.icon(
                     icon: const Icon(Icons.edit_note, size: 16),
-                    label: const Text('详情/编辑'),
+                    label: const Text('详情'),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: isDark ? const Color(0xFF94A3B8) : AppColors.textPrimary,
-                      side: BorderSide(color: isDark ? Colors.white24 : AppColors.border),
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      foregroundColor: isDarkCard ? const Color(0xFFCBD5E1) : surface.textPrimary,
+                      side: BorderSide(color: isDarkCard ? Colors.white24 : surface.border),
+                      minimumSize: const Size(0, 38),
+                      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
                     ),
                     onPressed: () => _openMemberDetailDialog(member),
                   ),
-                  const SizedBox(width: 8),
                   OutlinedButton.icon(
                     icon: const Icon(Icons.qr_code_2, size: 16),
                     label: const Text('会员码'),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: isDark ? const Color(0xFFFBBF24) : style.badgeColor,
-                      side: BorderSide(color: isDark ? const Color(0xFFF59E0B) : style.borderColor),
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      foregroundColor: isDarkCard ? const Color(0xFFFBBF24) : (appDark ? AppColors.primaryLight : style.badgeColor),
+                      side: BorderSide(color: isDarkCard ? const Color(0xFFF59E0B) : style.borderColor),
+                      minimumSize: const Size(0, 38),
+                      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
                     ),
                     onPressed: () => _showMemberQrCodeDialog(member),
                   ),
-                  const SizedBox(width: 8),
                   ElevatedButton.icon(
                     icon: const Icon(Icons.add_card, size: 16),
                     label: const Text('储值充值'),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: isDark ? const Color(0xFFF59E0B) : AppColors.primary,
-                      foregroundColor: isDark ? const Color(0xFF0F172A) : Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      backgroundColor: isDarkCard ? const Color(0xFFF59E0B) : AppColors.primary,
+                      foregroundColor: isDarkCard ? const Color(0xFF0F172A) : Colors.white,
+                      minimumSize: const Size(0, 38),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                     ),
                     onPressed: () => _openRechargeDialog(member),
                   ),
@@ -554,19 +672,27 @@ class _MembersViewState extends State<MembersView> {
     );
   }
 
-  Widget _buildAssetItem(String label, String value, {bool isPrimary = false, Color? primaryColor, bool isDark = false}) {
+  Widget _buildAssetItem(
+    String label,
+    String value, {
+    bool isPrimary = false,
+    Color? primaryColor,
+    bool isDarkCard = false,
+    required AppSurfaceTokens surface,
+  }) {
     return Column(
       children: [
         Text(
           value,
           style: TextStyle(
             fontSize: isPrimary ? 16 : 15,
-            fontWeight: FontWeight.bold,
-            color: isPrimary ? (primaryColor ?? AppColors.primary) : (isDark ? Colors.white : AppColors.textPrimary),
+            fontWeight: FontWeight.w700,
+            color: isPrimary ? (primaryColor ?? AppColors.primary) : (isDarkCard ? Colors.white : surface.textPrimary),
+            fontFeatures: const [FontFeature.tabularFigures()],
           ),
         ),
         const SizedBox(height: 2),
-        Text(label, style: TextStyle(fontSize: 11, color: isDark ? const Color(0xFF94A3B8) : AppColors.textSecondary)),
+        Text(label, style: TextStyle(fontSize: 11, color: isDarkCard ? const Color(0xFF94A3B8) : surface.textSecondary)),
       ],
     );
   }

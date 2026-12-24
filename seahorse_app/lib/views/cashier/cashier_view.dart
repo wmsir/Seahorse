@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants/constants.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/utils/app_feedback.dart';
 import '../../core/utils/formatters.dart';
 import '../../models/product_model.dart';
 import '../../providers/cashier_provider.dart';
 import '../../providers/store_provider.dart';
+import '../../widgets/app_skeleton.dart';
 import '../../widgets/empty_state.dart';
 import '../../models/member_model.dart';
 import '../../providers/member_provider.dart';
@@ -19,8 +22,16 @@ class CashierView extends StatefulWidget {
 }
 
 class _CashierViewState extends State<CashierView> {
+  final TextEditingController _searchCtrl = TextEditingController();
+  String _searchQuery = '';
   String _selectedCategory = 'ALL';
   String? _lastStoreId;
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
 
   @override
   void didChangeDependencies() {
@@ -889,211 +900,415 @@ class _CashierViewState extends State<CashierView> {
     }
   }
 
+  Future<void> _confirmClearCart(CashierProvider cashier) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('清空当前结算清单？', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        content: Text('当前清单已添加 ${cashier.totalCartQuantity} 件商品/服务（合计 ${Formatters.currency(cashier.payableAmount)}），清空后需重新点选。'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('取消')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.error, foregroundColor: Colors.white),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('确认清空'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && mounted) {
+      cashier.clearCart();
+      AppFeedback.showToast(context, '已清空待结算清单', icon: Icons.delete_sweep_outlined);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final cashier = context.watch<CashierProvider>();
+    final surface = context.appSurface;
+    final isDark = context.isDarkTheme;
+    final accentPrimary = isDark ? AppColors.primaryLight : AppColors.primary;
+    final query = _searchQuery.trim().toLowerCase();
 
     final filteredProducts = cashier.products.where((p) {
       if (_selectedCategory != 'ALL' && p.category != _selectedCategory) {
         return false;
       }
+      if (query.isNotEmpty) {
+        final matchTitle = p.title.toLowerCase().contains(query);
+        final matchCode = p.productCode.toLowerCase().contains(query);
+        final matchDesc = p.description.toLowerCase().contains(query);
+        final matchCat = p.category.toLowerCase().contains(query);
+        if (!matchTitle && !matchCode && !matchDesc && !matchCat) {
+          return false;
+        }
+      }
       return true;
     }).toList();
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('移动点单与收银台'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            tooltip: '刷新商品与价格 (同步云端)',
-            onPressed: _refreshProducts,
-          ),
-          IconButton(
-            icon: const Icon(Icons.qr_code_scanner),
-            tooltip: '扫码枪点单 (扫商品条形码)',
-            onPressed: _scanBarcodeToAdd,
-          ),
-          IconButton(
-            icon: const Icon(Icons.inventory_2_outlined),
-            tooltip: '商品扫码入库',
-            onPressed: _scanBarcodeToStockIn,
-          ),
-          if (cashier.cartItems.isNotEmpty)
-            TextButton(
-              onPressed: () => cashier.clearCart(),
-              child: const Text('清空', style: TextStyle(color: AppColors.error)),
+    final bool hasBoundContext =
+        (cashier.customerName != null && cashier.customerName!.isNotEmpty) ||
+        (cashier.selectedSpaceName != null && cashier.selectedSpaceName!.isNotEmpty);
+
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onTap: () => FocusScope.of(context).unfocus(),
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('移动点单与收银台'),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.refresh_rounded),
+              tooltip: '刷新商品与价格',
+              onPressed: _refreshProducts,
             ),
-        ],
-      ),
-      body: Column(
-        children: [
-          // 分类选择横向滑动条
-          Container(
-            color: Colors.white,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: _categories.map((cat) {
-                  final isSelected = _selectedCategory == cat;
-                  return Padding(
-                    padding: const EdgeInsets.only(right: 8.0),
-                    child: ChoiceChip(
-                      label: Text(cat == 'ALL' ? '全部品类' : cat),
-                      selected: isSelected,
-                      onSelected: (_) => setState(() => _selectedCategory = cat),
-                      selectedColor: AppColors.primary.withOpacity(0.15),
-                      labelStyle: TextStyle(
-                        color: isSelected ? AppColors.primary : AppColors.textSecondary,
-                        fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                      ),
-                    ),
-                  );
-                }).toList(),
+            IconButton(
+              icon: const Icon(Icons.qr_code_scanner_rounded),
+              tooltip: '扫码枪点单 / 扫会员码',
+              onPressed: _scanBarcodeToAdd,
+            ),
+            IconButton(
+              icon: const Icon(Icons.inventory_2_outlined),
+              tooltip: '商品扫码入库',
+              onPressed: _scanBarcodeToStockIn,
+            ),
+            if (cashier.cartItems.isNotEmpty)
+              TextButton(
+                onPressed: () => _confirmClearCart(cashier),
+                child: const Text('清空', style: TextStyle(color: AppColors.error)),
               ),
-            ),
-          ),
-
-          const Divider(height: 1, color: AppColors.border),
-
-          // 项目与商品卡片列表 (支持下拉手势刷新)
-          Expanded(
-            child: RefreshIndicator(
-              onRefresh: _refreshProducts,
-              color: AppColors.primary,
-              child: filteredProducts.isEmpty
-                  ? SingleChildScrollView(
-                      physics: const AlwaysScrollableScrollPhysics(),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 60, horizontal: 20),
-                        alignment: Alignment.center,
-                        child: EmptyState(
-                          title: _selectedCategory == 'ALL' ? '暂无在售商品或服务项目' : '当前分类暂无商品',
-                          subtitle: '门店尚未配置商品，可在后台【项目商品】录入或点击右上角扫码入库（下拉可刷新）',
-                          icon: Icons.shopping_bag_outlined,
-                        ),
-                      ),
-                    )
-                  : ListView.separated(
-                      physics: const AlwaysScrollableScrollPhysics(),
-                      padding: const EdgeInsets.fromLTRB(14, 12, 14, 90),
-                      itemCount: filteredProducts.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 10),
-                      itemBuilder: (ctx, idx) {
-                        final product = filteredProducts[idx];
-                        return _buildProductCard(product, cashier);
-                      },
-                    ),
-            ),
-          ),
-        ],
-      ),
-
-      // 底部结算浮条
-      bottomSheet: cashier.cartItems.isEmpty
-          ? null
-          : Container(
-              color: Colors.white,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              child: SafeArea(
-                child: Row(
-                  children: [
-                    InkWell(
-                      onTap: _showCartSheet,
-                      borderRadius: BorderRadius.circular(10),
-                      child: Stack(
-                        clipBehavior: Clip.none,
+          ],
+        ),
+        body: Column(
+          children: [
+            // 搜索框 + 分类横向滑动条 + 已绑会员/房台状态条
+            Container(
+              color: surface.surface,
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TextField(
+                    controller: _searchCtrl,
+                    decoration: InputDecoration(
+                      hintText: '搜索商品名称、条码编号或服务项目...',
+                      prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                      suffixIcon: Row(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          Container(
-                            padding: const EdgeInsets.all(10),
-                            decoration: BoxDecoration(
-                              color: AppColors.primary.withOpacity(0.12),
-                              borderRadius: BorderRadius.circular(10),
+                          if (_searchQuery.isNotEmpty)
+                            IconButton(
+                              icon: const Icon(Icons.clear_rounded, size: 18),
+                              tooltip: '清空搜索',
+                              onPressed: () {
+                                _searchCtrl.clear();
+                                setState(() => _searchQuery = '');
+                              },
                             ),
-                            child: const Icon(Icons.shopping_cart, color: AppColors.primary),
-                          ),
-                          Positioned(
-                            top: -4,
-                            right: -4,
-                            child: Container(
-                              padding: const EdgeInsets.all(4),
-                              decoration: const BoxDecoration(
-                                color: AppColors.error,
-                                shape: BoxShape.circle,
-                              ),
-                              child: Text(
-                                '${cashier.cartItems.length}',
-                                style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
-                              ),
-                            ),
+                          IconButton(
+                            icon: Icon(Icons.qr_code_scanner_rounded, size: 20, color: accentPrimary),
+                            tooltip: '扫码加购或扫会员码',
+                            onPressed: _scanBarcodeToAdd,
                           ),
                         ],
                       ),
+                      contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 12),
                     ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: InkWell(
-                        onTap: _showCartSheet,
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                const Text('合计：', style: TextStyle(fontSize: 13, color: AppColors.textSecondary)),
-                                Text(
-                                  Formatters.currency(cashier.rawTotalAmount),
-                                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.primary),
-                                ),
-                              ],
+                    onChanged: (val) => setState(() => _searchQuery = val),
+                  ),
+                  if (hasBoundContext) ...[
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: AppColors.primary.withOpacity(isDark ? 0.18 : 0.08),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: AppColors.primary.withOpacity(0.28)),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(Icons.verified_user_outlined, size: 16, color: accentPrimary),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              [
+                                if (cashier.selectedSpaceName != null && cashier.selectedSpaceName!.isNotEmpty)
+                                  '工位: ${cashier.selectedSpaceName}',
+                                if (cashier.customerName != null && cashier.customerName!.isNotEmpty)
+                                  '顾客: ${cashier.customerName}${cashier.discountRate < 0.999 ? ' (${(cashier.discountRate * 10).toStringAsFixed(1)}折)' : ''}',
+                              ].join(' · '),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: accentPrimary),
                             ),
-                            if (cashier.selectedSpaceName != null)
-                              Text(
-                                '已关联：${cashier.selectedSpaceName}',
-                                style: const TextStyle(fontSize: 11, color: AppColors.info),
+                          ),
+                          if (cashier.customerName != null && cashier.customerName!.isNotEmpty)
+                            InkWell(
+                              onTap: () {
+                                AppFeedback.selection();
+                                cashier.setCustomer(null, null, discountRate: 1.0);
+                              },
+                              borderRadius: BorderRadius.circular(6),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                                child: Text('解绑顾客', style: TextStyle(fontSize: 11, color: surface.textMuted)),
                               ),
-                          ],
-                        ),
+                            ),
+                        ],
                       ),
                     ),
-                    ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                        backgroundColor: AppColors.primary,
-                      ),
-                      onPressed: () {
-                        showDialog(
-                          context: context,
-                          builder: (_) => const CheckoutDialog(),
+                  ],
+                  const SizedBox(height: 8),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: _categories.map((cat) {
+                        final isSelected = _selectedCategory == cat;
+                        return Padding(
+                          padding: const EdgeInsets.only(right: 8.0),
+                          child: ChoiceChip(
+                            label: Text(cat == 'ALL' ? '全部品类' : cat),
+                            selected: isSelected,
+                            onSelected: (_) {
+                              AppFeedback.selection();
+                              setState(() => _selectedCategory = cat);
+                            },
+                            labelStyle: TextStyle(
+                              color: isSelected ? accentPrimary : surface.textSecondary,
+                              fontWeight: isSelected ? FontWeight.w700 : FontWeight.normal,
+                            ),
+                          ),
                         );
-                      },
-                      child: const Text('立即结算', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+                      }).toList(),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            Divider(height: 1, color: surface.border),
+
+            // 项目与商品卡片列表 (支持下拉手势刷新与骨架屏)
+            Expanded(
+              child: cashier.isLoading && cashier.products.isEmpty
+                  ? ListView.separated(
+                      padding: const EdgeInsets.all(14),
+                      itemCount: 5,
+                      separatorBuilder: (_, __) => const SizedBox(height: 10),
+                      itemBuilder: (_, __) => const AppSkeletonCard(height: 88),
+                    )
+                  : RefreshIndicator(
+                      onRefresh: _refreshProducts,
+                      color: AppColors.primary,
+                      child: filteredProducts.isEmpty
+                          ? SingleChildScrollView(
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(vertical: 56, horizontal: 20),
+                                alignment: Alignment.center,
+                                child: EmptyState(
+                                  title: query.isNotEmpty
+                                      ? '未找到匹配「$_searchQuery」的商品'
+                                      : (_selectedCategory == 'ALL' ? '暂无在售商品或服务项目' : '当前分类暂无商品'),
+                                  subtitle: query.isNotEmpty
+                                      ? '可尝试清空搜索词或直接点击右上角扫码加购'
+                                      : '可在门店管理中录入商品，或点击右上角扫码入库（下拉可刷新）',
+                                  icon: Icons.shopping_bag_outlined,
+                                  actionLabel: (query.isNotEmpty || _selectedCategory != 'ALL') ? '查看全部商品' : null,
+                                  onAction: (query.isNotEmpty || _selectedCategory != 'ALL')
+                                      ? () {
+                                          _searchCtrl.clear();
+                                          setState(() {
+                                            _searchQuery = '';
+                                            _selectedCategory = 'ALL';
+                                          });
+                                        }
+                                      : null,
+                                ),
+                              ),
+                            )
+                          : ListView.separated(
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              padding: const EdgeInsets.fromLTRB(14, 12, 14, 100),
+                              itemCount: filteredProducts.length,
+                              separatorBuilder: (_, __) => const SizedBox(height: 10),
+                              itemBuilder: (ctx, idx) {
+                                final product = filteredProducts[idx];
+                                return _buildProductCard(product, cashier);
+                              },
+                            ),
+                    ),
+            ),
+          ],
+        ),
+
+        // 底部结算浮条
+        bottomSheet: cashier.cartItems.isEmpty
+            ? null
+            : Container(
+                decoration: BoxDecoration(
+                  color: surface.surface,
+                  border: Border(top: BorderSide(color: surface.border)),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(isDark ? 0.32 : 0.08),
+                      blurRadius: 14,
+                      offset: const Offset(0, -3),
                     ),
                   ],
                 ),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+                child: SafeArea(
+                  top: false,
+                  child: Row(
+                    children: [
+                      InkWell(
+                        onTap: () {
+                          AppFeedback.selection();
+                          _showCartSheet();
+                        },
+                        borderRadius: BorderRadius.circular(12),
+                        child: Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(11),
+                              decoration: BoxDecoration(
+                                color: AppColors.primary.withOpacity(isDark ? 0.22 : 0.12),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Icon(Icons.shopping_cart_rounded, color: accentPrimary),
+                            ),
+                            Positioned(
+                              top: -5,
+                              right: -5,
+                              child: Container(
+                                constraints: const BoxConstraints(minWidth: 20, minHeight: 20),
+                                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  color: AppColors.error,
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: Text(
+                                  '${cashier.totalCartQuantity}',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w700,
+                                    fontFeatures: [FontFeature.tabularFigures()],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: InkWell(
+                          onTap: _showCartSheet,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Text('应付 ', style: TextStyle(fontSize: 12.5, color: surface.textSecondary)),
+                                  Text(
+                                    Formatters.currency(cashier.payableAmount),
+                                    style: TextStyle(
+                                      fontSize: 18.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: accentPrimary,
+                                      fontFeatures: const [FontFeature.tabularFigures()],
+                                    ),
+                                  ),
+                                  if (cashier.discountAmount > 0) ...[
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      Formatters.currency(cashier.rawTotalAmount),
+                                      style: TextStyle(
+                                        fontSize: 11.5,
+                                        color: surface.textMuted,
+                                        decoration: TextDecoration.lineThrough,
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                              if (cashier.selectedSpaceName != null)
+                                Text(
+                                  '已关联：${cashier.selectedSpaceName}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(fontSize: 11, color: isDark ? const Color(0xFF38BDF8) : AppColors.info),
+                                )
+                              else
+                                Text(
+                                  '共 ${cashier.totalCartQuantity} 件 · 点击查看明细',
+                                  style: TextStyle(fontSize: 11, color: surface.textMuted),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
+                          backgroundColor: AppColors.primary,
+                        ),
+                        onPressed: () {
+                          AppFeedback.lightTap();
+                          showDialog(
+                            context: context,
+                            builder: (_) => const CheckoutDialog(),
+                          );
+                        },
+                        child: const Text('立即结算', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                      ),
+                    ],
+                  ),
+                ),
               ),
-            ),
+      ),
     );
   }
 
   Widget _buildProductCard(ProductModel product, CashierProvider cashier) {
-    return Card(
+    final surface = context.appSurface;
+    final isDark = context.isDarkTheme;
+    final accentPrimary = isDark ? AppColors.primaryLight : AppColors.primary;
+    final int qtyInCart = cashier.quantityOfProduct(product.id);
+    final bool isOutOfStock = product.isPhysical && product.stock <= 0;
+
+    return Material(
+      color: surface.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(
+          color: qtyInCart > 0 ? accentPrimary.withOpacity(0.55) : surface.border,
+          width: qtyInCart > 0 ? 1.3 : 1,
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
       child: Padding(
-        padding: const EdgeInsets.all(12.0),
+        padding: const EdgeInsets.fromLTRB(12, 12, 6, 12),
         child: Row(
           children: [
             Container(
-              width: 52,
-              height: 52,
+              width: 50,
+              height: 50,
               decoration: BoxDecoration(
-                color: product.type == 'SERVICE' ? AppColors.primary.withOpacity(0.12) : AppColors.accent.withOpacity(0.12),
-                borderRadius: BorderRadius.circular(10),
+                color: product.type == 'SERVICE'
+                    ? AppColors.primary.withOpacity(isDark ? 0.2 : 0.11)
+                    : AppColors.accent.withOpacity(isDark ? 0.2 : 0.11),
+                borderRadius: BorderRadius.circular(12),
               ),
               child: Icon(
-                product.type == 'SERVICE' ? Icons.spa : Icons.inventory_2_outlined,
-                color: product.type == 'SERVICE' ? AppColors.primary : AppColors.accent,
-                size: 26,
+                product.type == 'SERVICE' ? Icons.spa_outlined : Icons.inventory_2_outlined,
+                color: product.type == 'SERVICE' ? accentPrimary : AppColors.accent,
+                size: 24,
               ),
             ),
             const SizedBox(width: 12),
@@ -1103,73 +1318,140 @@ class _CashierViewState extends State<CashierView> {
                 children: [
                   Text(
                     product.title,
-                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    product.description,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+                    style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: surface.textPrimary),
                   ),
+                  if (product.description.isNotEmpty) ...[
+                    const SizedBox(height: 3),
+                    Text(
+                      product.description,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 11.5, color: surface.textMuted),
+                    ),
+                  ],
                   const SizedBox(height: 6),
-                  Row(
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       Text(
                         Formatters.currency(product.price),
-                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.primary),
+                        style: TextStyle(
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.w700,
+                          color: accentPrimary,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
                       ),
-                      if (product.durationMinutes > 0) ...[
-                        const SizedBox(width: 8),
-                        Text('${product.durationMinutes}分钟', style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
-                      ],
-                      if (product.isPhysical) ...[
-                        const SizedBox(width: 8),
+                      if (product.durationMinutes > 0)
+                        Text(
+                          '${product.durationMinutes}分钟',
+                          style: TextStyle(fontSize: 11.5, color: surface.textSecondary),
+                        ),
+                      if (product.isPhysical)
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                           decoration: BoxDecoration(
-                            color: product.stock <= 5 ? Colors.red.withOpacity(0.12) : AppColors.primary.withOpacity(0.08),
-                            borderRadius: BorderRadius.circular(4),
+                            color: isOutOfStock
+                                ? AppColors.error.withOpacity(0.16)
+                                : (product.stock <= 5
+                                    ? AppColors.warning.withOpacity(0.16)
+                                    : surface.surfaceMuted),
+                            borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
-                            '库存: ${product.stock} ${product.unit}',
+                            isOutOfStock ? '库存不足' : '库存 ${product.stock} ${product.unit}',
                             style: TextStyle(
-                              fontSize: 10,
+                              fontSize: 10.5,
                               fontWeight: FontWeight.w600,
-                              color: product.stock <= 5 ? Colors.red : AppColors.textSecondary,
+                              color: isOutOfStock
+                                  ? AppColors.error
+                                  : (product.stock <= 5 ? AppColors.gold : surface.textSecondary),
                             ),
                           ),
                         ),
-                      ],
                     ],
                   ),
                 ],
               ),
             ),
+            const SizedBox(width: 6),
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                IconButton.filled(
-                  icon: const Icon(Icons.add, size: 18),
-                  style: IconButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: Colors.white,
+                if (qtyInCart > 0)
+                  Container(
+                    decoration: BoxDecoration(
+                      color: surface.surfaceMuted,
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: accentPrimary.withOpacity(0.35)),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        InkWell(
+                          onTap: () {
+                            AppFeedback.selection();
+                            cashier.updateQuantity(product.id, qtyInCart - 1);
+                          },
+                          borderRadius: BorderRadius.circular(999),
+                          child: Padding(
+                            padding: const EdgeInsets.all(7),
+                            child: Icon(Icons.remove_rounded, size: 17, color: surface.textPrimary),
+                          ),
+                        ),
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(minWidth: 22),
+                          child: Text(
+                            '$qtyInCart',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
+                              color: accentPrimary,
+                              fontFeatures: const [FontFeature.tabularFigures()],
+                            ),
+                          ),
+                        ),
+                        InkWell(
+                          onTap: () {
+                            AppFeedback.selection();
+                            cashier.addToCart(product);
+                          },
+                          borderRadius: BorderRadius.circular(999),
+                          child: Container(
+                            padding: const EdgeInsets.all(7),
+                            decoration: const BoxDecoration(
+                              color: AppColors.primary,
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(Icons.add_rounded, size: 17, color: Colors.white),
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                else
+                  IconButton.filled(
+                    icon: const Icon(Icons.add_rounded, size: 20),
+                    tooltip: '加入结算清单',
+                    style: IconButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                      foregroundColor: Colors.white,
+                      minimumSize: const Size(38, 38),
+                    ),
+                    onPressed: () {
+                      AppFeedback.selection();
+                      cashier.addToCart(product);
+                    },
                   ),
-                  onPressed: () {
-                    cashier.addToCart(product);
-                    ScaffoldMessenger.of(context).hideCurrentSnackBar();
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text('已将【${product.title}】加入待结算清单'),
-                        duration: const Duration(milliseconds: 900),
-                      ),
-                    );
-                  },
-                ),
                 PopupMenuButton<String>(
-                  icon: const Icon(Icons.more_vert, size: 20, color: AppColors.textMuted),
+                  icon: Icon(Icons.more_vert_rounded, size: 20, color: surface.textMuted),
                   tooltip: '商品管理操作',
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   onSelected: (action) {
                     if (action == 'edit') {
                       _showEditProductDialog(product);
@@ -1215,40 +1497,58 @@ class _CartBottomSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cashier = context.watch<CashierProvider>();
-    final int totalCount = cashier.cartItems.fold(0, (sum, i) => sum + i.quantity);
+    final surface = context.appSurface;
+    final isDark = context.isDarkTheme;
+    final accentPrimary = isDark ? AppColors.primaryLight : AppColors.primary;
+    final int totalCount = cashier.totalCartQuantity;
 
     return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      decoration: BoxDecoration(
+        color: surface.surface,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
       ),
-      padding: const EdgeInsets.all(20),
+      padding: EdgeInsets.fromLTRB(20, 12, 20, MediaQuery.of(context).padding.bottom + 18),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Center(
+            child: Container(
+              width: 38,
+              height: 4,
+              margin: const EdgeInsets.only(bottom: 12),
+              decoration: BoxDecoration(
+                color: surface.border,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+          ),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Row(
                 children: [
-                  const Icon(Icons.shopping_cart_outlined, color: AppColors.primary, size: 20),
+                  Icon(Icons.shopping_cart_outlined, color: accentPrimary, size: 20),
                   const SizedBox(width: 8),
-                  const Text('🛒 待结算消费清单', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                  Text('待结算消费清单', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: surface.textPrimary)),
                   const SizedBox(width: 8),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                     decoration: BoxDecoration(
-                      color: AppColors.primary.withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(10),
+                      color: AppColors.primary.withOpacity(isDark ? 0.22 : 0.1),
+                      borderRadius: BorderRadius.circular(999),
                     ),
-                    child: Text('共 $totalCount 件', style: const TextStyle(fontSize: 11, color: AppColors.primary, fontWeight: FontWeight.bold)),
+                    child: Text(
+                      '共 $totalCount 件',
+                      style: TextStyle(fontSize: 11, color: accentPrimary, fontWeight: FontWeight.w700),
+                    ),
                   ),
                 ],
               ),
               if (cashier.cartItems.isNotEmpty)
                 TextButton(
                   onPressed: () {
+                    AppFeedback.selection();
                     cashier.clearCart();
                     Navigator.pop(context);
                   },
@@ -1256,12 +1556,12 @@ class _CartBottomSheet extends StatelessWidget {
                 ),
             ],
           ),
-          const Divider(),
+          const Divider(height: 16),
           if (cashier.cartItems.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 30),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 30),
               child: Center(
-                child: Text('待结算清单为空，请使用上方扫码或点击商品加车', style: TextStyle(color: Colors.grey, fontSize: 13)),
+                child: Text('待结算清单为空，请使用上方扫码或点击商品加购', style: TextStyle(color: surface.textMuted, fontSize: 13)),
               ),
             )
           else ...[
@@ -1279,26 +1579,48 @@ class _CartBottomSheet extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(item.title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                            Text(item.title, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: surface.textPrimary)),
                             const SizedBox(height: 3),
                             Row(
                               children: [
-                                Text(Formatters.currency(item.price), style: const TextStyle(color: AppColors.primary, fontSize: 12)),
+                                Text(Formatters.currency(item.price), style: TextStyle(color: accentPrimary, fontSize: 12)),
                                 const SizedBox(width: 8),
-                                Text('小计: ${Formatters.currency(item.subtotal)}', style: const TextStyle(color: Color(0xFFD97706), fontSize: 12, fontWeight: FontWeight.bold)),
+                                Text(
+                                  '小计 ${Formatters.currency(item.subtotal)}',
+                                  style: TextStyle(
+                                    color: isDark ? AppColors.goldLight : AppColors.gold,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    fontFeatures: const [FontFeature.tabularFigures()],
+                                  ),
+                                ),
                               ],
                             ),
                           ],
                         ),
                       ),
                       IconButton(
-                        icon: const Icon(Icons.remove_circle_outline, size: 22, color: Colors.grey),
-                        onPressed: () => cashier.updateQuantity(item.id, item.quantity - 1),
+                        icon: Icon(Icons.remove_circle_outline, size: 22, color: surface.textMuted),
+                        onPressed: () {
+                          AppFeedback.selection();
+                          cashier.updateQuantity(item.id, item.quantity - 1);
+                        },
                       ),
-                      Text('${item.quantity}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                      Text(
+                        '${item.quantity}',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 15,
+                          color: surface.textPrimary,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
                       IconButton(
-                        icon: const Icon(Icons.add_circle, size: 22, color: AppColors.primary),
-                        onPressed: () => cashier.updateQuantity(item.id, item.quantity + 1),
+                        icon: Icon(Icons.add_circle, size: 22, color: accentPrimary),
+                        onPressed: () {
+                          AppFeedback.selection();
+                          cashier.updateQuantity(item.id, item.quantity + 1);
+                        },
                       ),
                     ],
                   );
@@ -1312,10 +1634,18 @@ class _CartBottomSheet extends StatelessWidget {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('待付应结总额', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
                     Text(
-                      Formatters.currency(cashier.rawTotalAmount),
-                      style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Color(0xFFD97706)),
+                      cashier.discountAmount > 0 ? '折后应付总额' : '待付应结总额',
+                      style: TextStyle(fontSize: 12, color: surface.textSecondary),
+                    ),
+                    Text(
+                      Formatters.currency(cashier.payableAmount),
+                      style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w700,
+                        color: isDark ? AppColors.goldLight : AppColors.gold,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
                     ),
                   ],
                 ),
@@ -1324,10 +1654,11 @@ class _CartBottomSheet extends StatelessWidget {
                   label: const Text('立即结账收银', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.white)),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primary,
-                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   ),
                   onPressed: () {
+                    AppFeedback.lightTap();
                     Navigator.pop(context);
                     showDialog(
                       context: context,

@@ -4,13 +4,14 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart'
     show defaultTargetPlatform, kIsWeb;
 import 'package:shared_preferences/shared_preferences.dart';
+import '../utils/platform_info.dart';
 
 /// Unified FWPT platform fleet telemetry reporter for Seahorse App.
 class FwptTelemetryService {
   static const String _endpoint = 'https://fwpt.cn/api/v1/inquiry/device-ping';
   static const String _deviceIdKey = 'fwpt_device_id';
   static const String _optOutKey = 'fwpt_telemetry_optout';
-  static const String _appVersion = '1.0.2';
+  static const String _appVersion = PlatformInfoUtils.currentVersion;
 
   static Timer? _timer;
   static bool _started = false;

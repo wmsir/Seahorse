@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../core/constants/constants.dart';
+import '../core/theme/app_theme.dart';
 
 class EmptyState extends StatelessWidget {
   final String title;
@@ -19,6 +20,10 @@ class EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final surface = context.appSurface;
+    final isDark = context.isDarkTheme;
+    final accent = isDark ? AppColors.primaryLight : AppColors.primary;
+
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(32.0),
@@ -26,20 +31,21 @@ class EmptyState extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Container(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
-                color: AppColors.primary.withOpacity(0.08),
+                color: accent.withOpacity(isDark ? 0.16 : 0.08),
                 shape: BoxShape.circle,
               ),
-              child: Icon(icon, size: 48, color: AppColors.primary.withOpacity(0.7)),
+              child: Icon(icon, size: 42, color: accent.withOpacity(0.85)),
             ),
             const SizedBox(height: 16),
             Text(
               title,
-              style: const TextStyle(
-                fontSize: 16,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 15.5,
                 fontWeight: FontWeight.w600,
-                color: AppColors.textPrimary,
+                color: surface.textPrimary,
               ),
             ),
             if (subtitle != null) ...[
@@ -47,9 +53,10 @@ class EmptyState extends StatelessWidget {
               Text(
                 subtitle!,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
-                  color: AppColors.textSecondary,
+                  height: 1.45,
+                  color: surface.textSecondary,
                 ),
               ),
             ],

@@ -1,5 +1,5 @@
 .hero-banner {
-  background: linear-gradient(135deg, #0f172a, #0369a1);
+  background: linear-gradient(135deg, #0f172a, #0f766e);
   color: #ffffff;
   padding: 36rpx 28rpx;
   border-radius: 20rpx;
@@ -14,7 +14,7 @@
 
 .brand-slogan {
   font-size: 26rpx;
-  color: #38bdf8;
+  color: #5eead4;
   margin-top: 10rpx;
   font-weight: 600;
 }
@@ -30,7 +30,7 @@
   align-items: center;
   gap: 20rpx;
   background-color: #ffffff;
-  border: 2rpx solid #38bdf8;
+  border: 2rpx solid #5eead4;
 }
 
 .scan-icon {
@@ -55,7 +55,7 @@
 
 .scan-arrow {
   font-size: 32rpx;
-  color: #0284c7;
+  color: #0d9488;
 }
 
 .section-header {
@@ -72,7 +72,7 @@
 
 .sec-refresh {
   font-size: 24rpx;
-  color: #0284c7;
+  color: #0d9488;
 }
 
 .space-list {
@@ -134,11 +134,11 @@
 }
 
 .order-mini-btn {
-  background-color: #0284c7;
+  background-color: #0d9488;
   color: #fff;
   font-size: 22rpx;
-  padding: 0 20rpx;
-  height: 48rpx;
-  line-height: 48rpx;
-  border-radius: 24rpx;
+  padding: 0 24rpx;
+  height: 54rpx;
+  line-height: 54rpx;
+  border-radius: 27rpx;
 }

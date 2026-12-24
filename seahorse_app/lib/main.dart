@@ -1,25 +1,21 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'core/network/server_config.dart';
 import 'core/network/fwpt_telemetry_service.dart';
 import 'core/storage/local_storage.dart';
+import 'core/theme/theme_controller.dart';
 import 'l10n/app_localizations.dart';
 import 'app.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // 设置状态栏沉浸式透明
-  SystemChrome.setSystemUIOverlayStyle(
-    const SystemUiOverlayStyle(
-      statusBarColor: Colors.transparent,
-      statusBarIconBrightness: Brightness.dark,
-    ),
-  );
-
   // 初始化本地持久化存储并彻底清理脏缓存
   await LocalStorage.init();
   await LocaleController.instance.init();
+  await ThemeController.instance.init();
+  ThemeController.instance.syncSystemOverlay(
+    WidgetsBinding.instance.platformDispatcher.platformBrightness,
+  );
   await LocalStorage.remove('seahorse_data_mode');
   await LocalStorage.remove('seahorse_appointments_data');
   await LocalStorage.remove('mock_appointments');

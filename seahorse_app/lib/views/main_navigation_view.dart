@@ -2,8 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../core/constants/constants.dart';
+import '../core/theme/app_theme.dart';
+import '../core/utils/app_feedback.dart';
 import '../models/store_model.dart';
+import '../providers/appointment_provider.dart';
 import '../providers/auth_provider.dart';
+import '../providers/cashier_provider.dart';
+import '../providers/space_provider.dart';
 import '../providers/store_provider.dart';
 import 'dashboard/dashboard_view.dart';
 import 'spaces/spaces_view.dart';
@@ -29,6 +34,7 @@ class MainNavigationView extends StatefulWidget {
 class _MainNavigationViewState extends State<MainNavigationView> with WidgetsBindingObserver {
   int _currentIndex = 0;
   Map<String, dynamic>? _delegatedStore;
+  DateTime? _lastBackPressedAt;
 
   bool _isPlatformAdminActive(AuthProvider auth) {
     final isPhoneAccount = RegExp(r'^\d{11}$').hasMatch(auth.username);
@@ -71,7 +77,7 @@ class _MainNavigationViewState extends State<MainNavigationView> with WidgetsBin
           SnackBar(
             content: Row(
               children: [
-                const Icon(Icons.notifications_active, color: Colors.amber, size: 24),
+                const Icon(Icons.notifications_active, color: Colors.amber, size: 22),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(
@@ -122,7 +128,7 @@ class _MainNavigationViewState extends State<MainNavigationView> with WidgetsBin
       SnackBar(
         content: Row(
           children: [
-            Icon(notice.isUrgent ? Icons.warning_amber_rounded : Icons.menu_book, color: Colors.amber, size: 24),
+            Icon(notice.isUrgent ? Icons.warning_amber_rounded : Icons.menu_book, color: Colors.amber, size: 22),
             const SizedBox(width: 10),
             Expanded(
               child: Column(
@@ -130,7 +136,7 @@ class _MainNavigationViewState extends State<MainNavigationView> with WidgetsBin
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    notice.isUrgent ? '🚨 门店特急通知：${notice.title}' : '📜 门店新规章发布：${notice.title}',
+                    notice.isUrgent ? '门店特急通知：${notice.title}' : '门店新规章发布：${notice.title}',
                     style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
                   ),
                   Text(
@@ -174,9 +180,30 @@ class _MainNavigationViewState extends State<MainNavigationView> with WidgetsBin
   }
 
   void _onTabChanged(int index) {
+    if (index == _currentIndex) return;
+    AppFeedback.selection();
     setState(() {
       _currentIndex = index;
     });
+  }
+
+  void _handleSystemBack() {
+    if (_currentIndex != 0) {
+      _onTabChanged(0);
+      return;
+    }
+    final now = DateTime.now();
+    if (_lastBackPressedAt == null || now.difference(_lastBackPressedAt!) > const Duration(seconds: 2)) {
+      _lastBackPressedAt = now;
+      AppFeedback.showToast(
+        context,
+        '再按一次返回键退出海马智慧门店',
+        icon: Icons.exit_to_app_rounded,
+        duration: const Duration(seconds: 2),
+      );
+      return;
+    }
+    SystemNavigator.pop();
   }
 
   void _exitDelegation() {
@@ -185,8 +212,17 @@ class _MainNavigationViewState extends State<MainNavigationView> with WidgetsBin
     });
     NotificationPollService().stopPolling();
     context.read<StoreProvider>().exitDelegation();
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('已退出代管模式，返回超级管理员总控台')),
+    AppFeedback.showToast(context, '已退出代管模式，返回超级管理员总控台', icon: Icons.admin_panel_settings_outlined);
+  }
+
+  Widget _buildNavIcon(IconData icon, {int badgeCount = 0, Color badgeColor = AppColors.error}) {
+    if (badgeCount <= 0) return Icon(icon);
+    final display = badgeCount > 99 ? '99+' : '$badgeCount';
+    return Badge(
+      backgroundColor: badgeColor,
+      textColor: Colors.white,
+      label: Text(display, style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w700)),
+      child: Icon(icon),
     );
   }
 
@@ -194,6 +230,13 @@ class _MainNavigationViewState extends State<MainNavigationView> with WidgetsBin
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
     final store = context.watch<StoreProvider>();
+    final spaceProv = context.watch<SpaceProvider>();
+    final cashierProv = context.watch<CashierProvider>();
+    final aptProv = context.watch<AppointmentProvider>();
+    final surface = context.appSurface;
+    final isDark = context.isDarkTheme;
+    final activeNavColor = isDark ? AppColors.primaryLight : AppColors.primary;
+
     final isPhoneAccount = RegExp(r'^\d{11}$').hasMatch(auth.username);
     final isPlatformSuperAdmin = (auth.username.toLowerCase() == 'admin' ||
             auth.username.toLowerCase() == 'root_ops' ||
@@ -258,43 +301,72 @@ class _MainNavigationViewState extends State<MainNavigationView> with WidgetsBin
         auth.username.contains('cashier') ||
         auth.realName.contains('收银');
 
+    final bool hasCashierTab = isManager || isCashier;
+
     final List<Widget> pages = [];
     final List<BottomNavigationBarItem> navItems = [];
 
     // 1. 工作台 (全员可见)
-    pages.add(DashboardView(onNavigateTab: _onTabChanged));
+    pages.add(DashboardView(
+      onNavigateTab: _onTabChanged,
+      hasCashierTab: hasCashierTab,
+    ));
     navItems.add(const BottomNavigationBarItem(
       icon: Icon(Icons.dashboard_outlined),
       activeIcon: Icon(Icons.dashboard),
       label: '工作台',
     ));
 
-    // 2. 展位/包厢 (全员可见)
+    // 2. 展位/包厢 (全员可见，实时徽章展示在服场次)
     pages.add(const SpacesView());
     navItems.add(BottomNavigationBarItem(
-      icon: const Icon(Icons.meeting_room_outlined),
-      activeIcon: const Icon(Icons.meeting_room),
+      icon: _buildNavIcon(
+        Icons.meeting_room_outlined,
+        badgeCount: spaceProv.occupiedCount,
+        badgeColor: AppColors.info,
+      ),
+      activeIcon: _buildNavIcon(
+        Icons.meeting_room,
+        badgeCount: spaceProv.occupiedCount,
+        badgeColor: AppColors.info,
+      ),
       label: store.spaceAlias,
     ));
 
     // 3. 核心业务居中突出：店长/收银为移动收银，其他技师为预约排班
-    if (isManager || isCashier) {
+    if (hasCashierTab) {
       pages.add(const CashierView());
-      navItems.add(const BottomNavigationBarItem(
-        icon: Icon(Icons.point_of_sale_outlined),
-        activeIcon: Icon(Icons.point_of_sale),
+      navItems.add(BottomNavigationBarItem(
+        icon: _buildNavIcon(
+          Icons.point_of_sale_outlined,
+          badgeCount: cashierProv.totalCartQuantity,
+          badgeColor: AppColors.error,
+        ),
+        activeIcon: _buildNavIcon(
+          Icons.point_of_sale,
+          badgeCount: cashierProv.totalCartQuantity,
+          badgeColor: AppColors.error,
+        ),
         label: '移动收银',
       ));
     } else {
       pages.add(const AppointmentsView());
-      navItems.add(const BottomNavigationBarItem(
-        icon: Icon(Icons.calendar_month_outlined),
-        activeIcon: Icon(Icons.calendar_month),
+      navItems.add(BottomNavigationBarItem(
+        icon: _buildNavIcon(
+          Icons.calendar_month_outlined,
+          badgeCount: aptProv.pendingCount,
+          badgeColor: AppColors.warning,
+        ),
+        activeIcon: _buildNavIcon(
+          Icons.calendar_month,
+          badgeCount: aptProv.pendingCount,
+          badgeColor: AppColors.warning,
+        ),
         label: '预约排班',
       ));
     }
 
-    // 4. 会员中心 (全员可见：客户海马体偏好档案、双轨储值、次卡)
+    // 4. 会员中心 (全员可见)
     pages.add(const MembersView());
     navItems.add(const BottomNavigationBarItem(
       icon: Icon(Icons.card_membership_outlined),
@@ -302,7 +374,7 @@ class _MainNavigationViewState extends State<MainNavigationView> with WidgetsBin
       label: '会员中心',
     ));
 
-    // 5. 门店管理 / 个人中心 (全员严格保持 5 个黄金 Tab 规范)
+    // 5. 门店管理 / 个人中心 (全员保持 5 个黄金 Tab 规范)
     pages.add(ProfileView(
       isSuperAdmin: isSuperAdmin,
       onSwitchToAdmin: isSuperAdmin ? _exitDelegation : null,
@@ -319,143 +391,159 @@ class _MainNavigationViewState extends State<MainNavigationView> with WidgetsBin
 
     final bool isWideScreen = MediaQuery.of(context).size.width >= 720;
 
-    return Scaffold(
-      body: Column(
-        children: [
-          // 超管代管模式顶部长条提示
-          if (isSuperAdmin && _delegatedStore != null)
-            SafeArea(
-              bottom: false,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [Color(0xFFFFFBEB), Color(0xFFFEF3C7)],
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) {
+          _handleSystemBack();
+        }
+      },
+      child: Scaffold(
+        body: Column(
+          children: [
+            // 超管代管模式顶部长条提示
+            if (isSuperAdmin && _delegatedStore != null)
+              SafeArea(
+                bottom: false,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: isDark ? const Color(0xFF422006) : const Color(0xFFFFFBEB),
+                    border: Border(
+                      bottom: BorderSide(
+                        color: isDark ? const Color(0xFFD97706) : const Color(0xFFF59E0B),
+                        width: 1.2,
+                      ),
+                    ),
                   ),
-                  border: Border(bottom: BorderSide(color: Color(0xFFF59E0B), width: 1.5)),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.admin_panel_settings, color: Color(0xFFD97706), size: 18),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        '👑 超管代管模式 · ${_delegatedStore!['storeName']} (${_delegatedStore!['tenantName'] ?? '商户'})',
-                        style: const TextStyle(
-                          color: Color(0xFF92400E),
-                          fontWeight: FontWeight.bold,
-                          fontSize: 12,
-                        ),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    InkWell(
-                      onTap: _exitDelegation,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFD97706),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: const Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.arrow_back, color: Colors.white, size: 13),
-                            SizedBox(width: 4),
-                            Text('退出代管', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold)),
-                          ],
+                  child: Row(
+                    children: [
+                      const Icon(Icons.admin_panel_settings, color: Color(0xFFD97706), size: 18),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          '超管代管 · ${_delegatedStore!['storeName']} (${_delegatedStore!['tenantName'] ?? '商户'})',
+                          style: TextStyle(
+                            color: isDark ? const Color(0xFFFDE68A) : const Color(0xFF92400E),
+                            fontWeight: FontWeight.bold,
+                            fontSize: 12,
+                          ),
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
-                    ),
-                  ],
+                      InkWell(
+                        onTap: _exitDelegation,
+                        borderRadius: BorderRadius.circular(8),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFD97706),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.arrow_back, color: Colors.white, size: 13),
+                              SizedBox(width: 4),
+                              Text('退出代管', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold)),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-          Expanded(
-            child: Row(
-              children: [
-                if (isWideScreen)
-                  NavigationRail(
-                    selectedIndex: _currentIndex,
-                    onDestinationSelected: (idx) {
-                      HapticFeedback.lightImpact();
-                      _onTabChanged(idx);
-                    },
-                    labelType: NavigationRailLabelType.all,
-                    backgroundColor: Theme.of(context).colorScheme.surface,
-                    selectedIconTheme: const IconThemeData(color: AppColors.primary),
-                    selectedLabelTextStyle: const TextStyle(
-                      color: AppColors.primary,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 12,
+            Expanded(
+              child: Row(
+                children: [
+                  if (isWideScreen)
+                    NavigationRail(
+                      selectedIndex: _currentIndex,
+                      onDestinationSelected: _onTabChanged,
+                      labelType: NavigationRailLabelType.all,
+                      backgroundColor: surface.surface,
+                      indicatorColor: activeNavColor.withOpacity(isDark ? 0.22 : 0.12),
+                      selectedIconTheme: IconThemeData(color: activeNavColor),
+                      unselectedIconTheme: IconThemeData(color: surface.textMuted),
+                      selectedLabelTextStyle: TextStyle(
+                        color: activeNavColor,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 12,
+                      ),
+                      unselectedLabelTextStyle: TextStyle(
+                        color: surface.textMuted,
+                        fontSize: 11,
+                      ),
+                      leading: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(10),
+                          child: Image.asset(
+                            'assets/images/seahorse_logo.png',
+                            width: 34,
+                            height: 34,
+                            fit: BoxFit.cover,
+                          ),
+                        ),
+                      ),
+                      destinations: navItems
+                          .map((item) => NavigationRailDestination(
+                                icon: item.icon,
+                                selectedIcon: item.activeIcon,
+                                label: Text(item.label ?? ''),
+                              ))
+                          .toList(),
                     ),
-                    unselectedLabelTextStyle: const TextStyle(
-                      color: AppColors.textMuted,
-                      fontSize: 11,
+                  if (isWideScreen)
+                    VerticalDivider(width: 1, thickness: 1, color: surface.border),
+                  Expanded(
+                    child: IndexedStack(
+                      index: _currentIndex,
+                      children: pages,
                     ),
-                    leading: const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 12),
-                      child: Text('🌊', style: TextStyle(fontSize: 24)),
-                    ),
-                    destinations: navItems
-                        .map((item) => NavigationRailDestination(
-                              icon: item.icon,
-                              selectedIcon: item.activeIcon,
-                              label: Text(item.label ?? ''),
-                            ))
-                        .toList(),
-                  ),
-                if (isWideScreen)
-                  const VerticalDivider(width: 1, thickness: 1, color: AppColors.borderLight),
-                Expanded(
-                  child: IndexedStack(
-                    index: _currentIndex,
-                    children: pages,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-      bottomNavigationBar: isWideScreen
-          ? null
-          : Container(
-              decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.96),
-                border: const Border(
-                  top: BorderSide(color: AppColors.borderLight, width: 1),
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.04),
-                    blurRadius: 12,
-                    offset: const Offset(0, -3),
                   ),
                 ],
               ),
-              child: SafeArea(
-                top: false,
-                child: SizedBox(
-                  height: 58,
-                  child: BottomNavigationBar(
-                    currentIndex: _currentIndex,
-                    onTap: (idx) {
-                      HapticFeedback.lightImpact();
-                      _onTabChanged(idx);
-                    },
-                    backgroundColor: Colors.transparent,
-                    elevation: 0,
-                    type: BottomNavigationBarType.fixed,
-                    selectedItemColor: AppColors.primary,
-                    unselectedItemColor: AppColors.textMuted,
-                    selectedFontSize: 11,
-                    unselectedFontSize: 11,
-                    items: navItems,
+            ),
+          ],
+        ),
+        bottomNavigationBar: isWideScreen
+            ? null
+            : Container(
+                decoration: BoxDecoration(
+                  color: surface.navBarBackground,
+                  border: Border(
+                    top: BorderSide(color: surface.border, width: 1),
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(isDark ? 0.28 : 0.05),
+                      blurRadius: 12,
+                      offset: const Offset(0, -3),
+                    ),
+                  ],
+                ),
+                child: SafeArea(
+                  top: false,
+                  child: SizedBox(
+                    height: 60,
+                    child: BottomNavigationBar(
+                      currentIndex: _currentIndex,
+                      onTap: _onTabChanged,
+                      backgroundColor: Colors.transparent,
+                      elevation: 0,
+                      type: BottomNavigationBarType.fixed,
+                      selectedItemColor: activeNavColor,
+                      unselectedItemColor: surface.textMuted,
+                      selectedFontSize: 11,
+                      unselectedFontSize: 11,
+                      items: navItems,
+                    ),
                   ),
                 ),
               ),
-            ),
+      ),
     );
   }
 }

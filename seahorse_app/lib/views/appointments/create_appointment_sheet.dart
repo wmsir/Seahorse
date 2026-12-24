@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants/constants.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/utils/app_feedback.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/chinese_date_utils.dart';
 import '../../models/product_model.dart';
@@ -34,6 +36,7 @@ class _CreateAppointmentSheetState extends State<CreateAppointmentSheet> {
   DateTime _selectedDate = DateTime.now();
   TimeOfDay _selectedTime = TimeOfDay.now();
   int _peopleCount = 1;
+  bool _isSubmitting = false;
 
   @override
   void initState() {
@@ -79,24 +82,18 @@ class _CreateAppointmentSheetState extends State<CreateAppointmentSheet> {
   }
 
   void _submit() async {
+    if (_isSubmitting) return;
     final name = _customerNameCtrl.text.trim();
     final phone = _phoneCtrl.text.trim();
     if (name.isEmpty || phone.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('请完整输入顾客姓名与联系电话')),
-      );
+      AppFeedback.warning(context, '请完整输入顾客姓名与联系电话');
       return;
     }
 
     final cashier = context.read<CashierProvider>();
     final services = cashier.products.where((p) => p.type == 'SERVICE').toList();
     if (services.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('⚠️ 当前门店尚未配置预约服务项目，请先点击配置服务项目后再使用！'),
-          backgroundColor: AppColors.warning,
-        ),
-      );
+      AppFeedback.warning(context, '当前门店尚未配置预约服务项目，请先点击配置服务项目后再使用');
       return;
     }
 
@@ -112,29 +109,37 @@ class _CreateAppointmentSheetState extends State<CreateAppointmentSheet> {
     final servicePrice = effectiveProduct.price;
     final effectiveSpace = _selectedSpace ?? (spaceProv.spaces.isNotEmpty ? spaceProv.spaces.first : null);
 
-    final ok = await aptProv.createAppointment(
-      storeId: store.currentStoreId,
-      customerName: name,
-      phone: phone,
-      serviceName: serviceTitle,
-      servicePrice: servicePrice,
-      aptDate: dateStr,
-      aptTime: timeStr,
-      spaceCode: effectiveSpace?.spaceCode ?? '',
-      spaceName: effectiveSpace?.spaceName ?? '待到店排房',
-      staffName: _technicianName,
-      peopleCount: _peopleCount,
-      notes: _notesCtrl.text.trim(),
-    );
-
-    if (ok && mounted) {
-      Navigator.pop(context, true);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('顾客【$name】预约登记成功！服务：$serviceTitle (¥$servicePrice)'),
-          backgroundColor: AppColors.success,
-        ),
+    setState(() => _isSubmitting = true);
+    bool ok = false;
+    try {
+      ok = await aptProv.createAppointment(
+        storeId: store.currentStoreId,
+        customerName: name,
+        phone: phone,
+        serviceName: serviceTitle,
+        servicePrice: servicePrice,
+        aptDate: dateStr,
+        aptTime: timeStr,
+        spaceCode: effectiveSpace?.spaceCode ?? '',
+        spaceName: effectiveSpace?.spaceName ?? '待到店排房',
+        staffName: _technicianName,
+        peopleCount: _peopleCount,
+        notes: _notesCtrl.text.trim(),
       );
+    } catch (_) {
+      ok = false;
+    } finally {
+      if (mounted) {
+        setState(() => _isSubmitting = false);
+      }
+    }
+
+    if (!mounted) return;
+    if (ok) {
+      Navigator.pop(context, true);
+      AppFeedback.success(context, '顾客【$name】预约登记成功：$serviceTitle (${Formatters.currency(servicePrice)})');
+    } else {
+      AppFeedback.error(context, '预约保存失败，请检查网络连接后重试');
     }
   }
 
@@ -281,15 +286,16 @@ class _CreateAppointmentSheetState extends State<CreateAppointmentSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final surface = context.appSurface;
     return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      decoration: BoxDecoration(
+        color: surface.surface,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
       ),
       padding: EdgeInsets.only(
         left: 20,
         right: 20,
-        top: 20,
+        top: 12,
         bottom: MediaQuery.of(context).viewInsets.bottom + 24,
       ),
       child: SingleChildScrollView(
@@ -297,16 +303,27 @@ class _CreateAppointmentSheetState extends State<CreateAppointmentSheet> {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
+            Center(
+              child: Container(
+                width: 38,
+                height: 4,
+                margin: const EdgeInsets.only(bottom: 12),
+                decoration: BoxDecoration(
+                  color: surface.border,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text(
-                  '📅 登记新顾客预约排班',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                Text(
+                  '登记新顾客预约排班',
+                  style: TextStyle(fontSize: 17.5, fontWeight: FontWeight.bold, color: surface.textPrimary),
                 ),
                 IconButton(
                   icon: const Icon(Icons.close),
-                  onPressed: () => Navigator.pop(context),
+                  onPressed: _isSubmitting ? null : () => Navigator.pop(context),
                 ),
               ],
             ),
@@ -612,9 +629,19 @@ class _CreateAppointmentSheetState extends State<CreateAppointmentSheet> {
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                onPressed: _submit,
+                onPressed: _isSubmitting ? null : _submit,
                 style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
-                child: const Text('确认保存预约工单'),
+                child: _isSubmitting
+                    ? const Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)),
+                          SizedBox(width: 8),
+                          Text('正在保存预约...'),
+                        ],
+                      )
+                    : const Text('确认保存预约工单'),
               ),
             ),
           ],
