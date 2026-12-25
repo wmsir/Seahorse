@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
-import org.springframework.web.servlet.resource.NoResourceFoundException;
+import org.springframework.web.servlet.NoHandlerFoundException;
 
 import java.util.stream.Collectors;
 
@@ -87,9 +87,9 @@ public class GlobalExceptionHandler {
         return ApiResponse.error(403, "权限不足，无权执行该受限操作");
     }
 
-    @ExceptionHandler(NoResourceFoundException.class)
+    @ExceptionHandler(NoHandlerFoundException.class)
     @ResponseStatus(HttpStatus.NOT_FOUND)
-    public ApiResponse<Void> handleNoResourceFound(NoResourceFoundException e) {
+    public ApiResponse<Void> handleNoHandlerFound(NoHandlerFoundException e) {
         log.warn("接口资源不存在: {}", e.getMessage());
         return ApiResponse.error(404, "请求的接口或资源不存在");
     }
