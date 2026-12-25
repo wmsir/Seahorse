@@ -19,6 +19,21 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
           cache: maven
+      - name: Configure resilient Maven Central mirror
+        run: |
+          mkdir -p ~/.m2
+          cat > ~/.m2/settings.xml << 'EOF'
+          <settings>
+            <mirrors>
+              <mirror>
+                <id>google-maven-central</id>
+                <name>GCS Maven Central mirror</name>
+                <url>https://maven-central.storage-download.googleapis.com/maven2</url>
+                <mirrorOf>central</mirrorOf>
+              </mirror>
+            </mirrors>
+          </settings>
+          EOF
       - name: Compile, Test and Package with Maven
         working-directory: seahorse_back
         run: mvn -B package
