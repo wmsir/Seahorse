@@ -1213,6 +1213,7 @@ public class SeahorseStoreApplicationTests {
                 () -> merchantStaffController.updateStaff(targetEmp.getId(), escalatePayload)
         );
         Assertions.assertEquals(403, escalateErr.getCode());
+        com.seahorse.store.context.TenantContext.clear();
     }
 
     private void executeSqlScript(Connection conn, String rawSql) throws Exception {

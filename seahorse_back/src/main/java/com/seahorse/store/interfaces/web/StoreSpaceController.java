@@ -758,6 +758,7 @@ public class StoreSpaceController {
             TenantContext.set(TenantContext.TenantInfo.builder()
                     .tenantId(space.getTenantId())
                     .storeId(space.getStoreId())
+                    .userId(0L)
                     .username(req.getCustomerPhone() != null && !req.getCustomerPhone().trim().isEmpty() ? req.getCustomerPhone().trim() : "qr_guest")
                     .role("QR_GUEST")
                     .authenticated(false)

@@ -57,7 +57,10 @@ public class TenantContext {
 
     public static Long getUserId() {
         TenantInfo info = CURRENT.get();
-        return info != null ? info.getUserId() : 1L;
+        if (info == null) {
+            return 1L;
+        }
+        return info.getUserId() != null ? info.getUserId() : 0L;
     }
 
     public static String getUsername() {
