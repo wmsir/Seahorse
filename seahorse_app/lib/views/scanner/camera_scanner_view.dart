@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import '../../core/constants/constants.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/utils/app_feedback.dart';
 
 enum ScanPurpose {
   payment,      // 扫顾客付款码收款 (微信/支付宝)
@@ -140,176 +142,194 @@ class _CameraScannerViewState extends State<CameraScannerView> with SingleTicker
       isDismissible: false,
       enableDrag: false,
       backgroundColor: Colors.transparent,
-      builder: (sheetCtx) => Container(
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-        ),
-        padding: EdgeInsets.only(
-          left: 20,
-          right: 20,
-          top: 20,
-          bottom: MediaQuery.of(sheetCtx).padding.bottom + 16,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // 顶部状态栏
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: typeColor.withOpacity(0.12),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Icon(typeIcon, color: typeColor, size: 22),
-                    ),
-                    const SizedBox(width: 10),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+      builder: (sheetCtx) {
+        final surface = sheetCtx.appSurface;
+        return Container(
+          decoration: BoxDecoration(
+            color: surface.surface,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          padding: EdgeInsets.only(
+            left: 20,
+            right: 20,
+            top: 12,
+            bottom: MediaQuery.of(sheetCtx).padding.bottom + 16,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 14),
+                  decoration: BoxDecoration(
+                    color: surface.border,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              // 顶部状态栏
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Row(
                       children: [
-                        const Text(
-                          '🎯 扫描识别成功',
-                          style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                        Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: typeColor.withOpacity(0.14),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Icon(typeIcon, color: typeColor, size: 22),
                         ),
-                        Text(
-                          scanType,
-                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: typeColor),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '扫描识别成功',
+                                style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: surface.textPrimary),
+                              ),
+                              Text(
+                                scanType,
+                                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: typeColor),
+                              ),
+                            ],
+                          ),
                         ),
                       ],
                     ),
-                  ],
-                ),
-                IconButton(
-                  icon: const Icon(Icons.close, color: AppColors.textSecondary),
-                  onPressed: () {
-                    Navigator.pop(sheetCtx);
-                    setState(() => _isProcessing = false);
-                    _scannerController.start();
-                  },
-                ),
-              ],
-            ),
-
-            const SizedBox(height: 16),
-
-            // 识别内容详情卡
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: AppColors.background,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: AppColors.border),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text('识别到的码值内容：', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
-                      InkWell(
-                        onTap: () {
-                          Clipboard.setData(ClipboardData(text: cleanValue));
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('已复制扫描内容到剪贴板'),
-                              duration: Duration(seconds: 1),
-                            ),
-                          );
-                        },
-                        child: Row(
-                          children: const [
-                            Icon(Icons.copy, size: 13, color: AppColors.primary),
-                            SizedBox(width: 4),
-                            Text('复制', style: TextStyle(fontSize: 12, color: AppColors.primary, fontWeight: FontWeight.w600)),
-                          ],
-                        ),
-                      ),
-                    ],
                   ),
-                  const SizedBox(height: 8),
-                  SelectableText(
-                    cleanValue,
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 0.5,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                  if (cleanValue != rawCode) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      '原始码: $rawCode',
-                      style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
-                    ),
-                  ],
-                  const SizedBox(height: 8),
-                  Text(
-                    tipText,
-                    style: TextStyle(fontSize: 11, color: Colors.grey.shade700),
-                  ),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 20),
-
-            // 底部操作区
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    icon: const Icon(Icons.refresh, size: 18),
-                    label: const Text('重新扫描'),
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      side: const BorderSide(color: AppColors.border),
-                    ),
+                  IconButton(
+                    icon: Icon(Icons.close, color: surface.textSecondary),
                     onPressed: () {
                       Navigator.pop(sheetCtx);
                       setState(() => _isProcessing = false);
                       _scannerController.start();
                     },
                   ),
+                ],
+              ),
+
+              const SizedBox(height: 16),
+
+              // 识别内容详情卡
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: surface.surfaceMuted,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: surface.border),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  flex: 2,
-                  child: ElevatedButton.icon(
-                    icon: const Icon(Icons.check, size: 18),
-                    label: const Text('确认识别并使用', style: TextStyle(fontWeight: FontWeight.bold)),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: typeColor,
-                      padding: const EdgeInsets.symmetric(vertical: 14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text('识别到的码值内容：', style: TextStyle(fontSize: 12, color: surface.textSecondary)),
+                        InkWell(
+                          borderRadius: BorderRadius.circular(8),
+                          onTap: () {
+                            Clipboard.setData(ClipboardData(text: cleanValue));
+                            AppFeedback.success(context, '已复制扫描内容到剪贴板');
+                          },
+                          child: const Padding(
+                            padding: EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                            child: Row(
+                              children: [
+                                Icon(Icons.copy, size: 13, color: AppColors.primary),
+                                SizedBox(width: 4),
+                                Text('复制', style: TextStyle(fontSize: 12, color: AppColors.primary, fontWeight: FontWeight.w600)),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                    onPressed: () {
-                      Navigator.pop(sheetCtx);
-                      Navigator.of(context).pop({
-                        'success': true,
-                        'code': cleanValue,
-                        'rawCode': rawCode,
-                        'barcode': cleanValue,
-                        'paymentType': paymentType,
-                        'scanType': scanType,
-                        'purpose': _currentPurpose,
-                        'isMemberCode': _currentPurpose == ScanPurpose.memberLookup || scanType == '顾客专属会员码',
-                      });
-                    },
-                  ),
+                    const SizedBox(height: 8),
+                    SelectableText(
+                      cleanValue,
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: 0.5,
+                        color: surface.textPrimary,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                    if (cleanValue != rawCode) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        '原始码: $rawCode',
+                        style: TextStyle(fontSize: 11, color: surface.textMuted),
+                      ),
+                    ],
+                    const SizedBox(height: 8),
+                    Text(
+                      tipText,
+                      style: TextStyle(fontSize: 11.5, color: surface.textSecondary),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-          ],
-        ),
-      ),
+              ),
+
+              const SizedBox(height: 20),
+
+              // 底部操作区
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.refresh, size: 18),
+                      label: const Text('重新扫描'),
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        side: BorderSide(color: surface.border),
+                      ),
+                      onPressed: () {
+                        Navigator.pop(sheetCtx);
+                        setState(() => _isProcessing = false);
+                        _scannerController.start();
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    flex: 2,
+                    child: ElevatedButton.icon(
+                      icon: const Icon(Icons.check, size: 18),
+                      label: const Text('确认识别并使用', style: TextStyle(fontWeight: FontWeight.bold)),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: typeColor,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                      ),
+                      onPressed: () {
+                        Navigator.pop(sheetCtx);
+                        Navigator.of(context).pop({
+                          'success': true,
+                          'code': cleanValue,
+                          'rawCode': rawCode,
+                          'barcode': cleanValue,
+                          'paymentType': paymentType,
+                          'scanType': scanType,
+                          'purpose': _currentPurpose,
+                          'isMemberCode': _currentPurpose == ScanPurpose.memberLookup || scanType == '顾客专属会员码',
+                        });
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -445,22 +465,26 @@ class _CameraScannerViewState extends State<CameraScannerView> with SingleTicker
                   ),
                 ),
 
-                // 扫码模式快速切换药丸
-                Container(
-                  margin: const EdgeInsets.only(top: 12),
-                  padding: const EdgeInsets.all(4),
-                  decoration: BoxDecoration(
-                    color: Colors.black54,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _buildModeChip('💳 扫付款码', ScanPurpose.payment),
-                      _buildModeChip('📦 扫码入库', ScanPurpose.inventory),
-                      _buildModeChip('🛒 扫码点单', ScanPurpose.cashierAdd),
-                      _buildModeChip('👤 会员码', ScanPurpose.memberLookup),
-                    ],
+                // 扫码模式快速切换药丸（支持小屏横向滚动防溢出）
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Container(
+                    margin: const EdgeInsets.only(top: 12),
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(
+                      color: Colors.black54,
+                      borderRadius: BorderRadius.circular(22),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _buildModeChip('💳 扫付款码', ScanPurpose.payment),
+                        _buildModeChip('📦 扫码入库', ScanPurpose.inventory),
+                        _buildModeChip('🛒 扫码点单', ScanPurpose.cashierAdd),
+                        _buildModeChip('👤 会员码', ScanPurpose.memberLookup),
+                      ],
+                    ),
                   ),
                 ),
 
@@ -558,18 +582,21 @@ class _CameraScannerViewState extends State<CameraScannerView> with SingleTicker
   Widget _buildModeChip(String label, ScanPurpose purpose) {
     final isSelected = _currentPurpose == purpose;
     return GestureDetector(
-      onTap: () => setState(() => _currentPurpose = purpose),
+      onTap: () {
+        AppFeedback.selection();
+        setState(() => _currentPurpose = purpose);
+      },
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
           color: isSelected ? AppColors.primary : Colors.transparent,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(18),
         ),
         child: Text(
           label,
           style: TextStyle(
             color: isSelected ? Colors.white : Colors.white70,
-            fontSize: 11,
+            fontSize: 12,
             fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
           ),
         ),
@@ -595,7 +622,7 @@ class _ScannerBoxPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = const Color(0xFF0284C7)
+      ..color = AppColors.primary
       ..strokeWidth = 3.5
       ..style = PaintingStyle.stroke;
 

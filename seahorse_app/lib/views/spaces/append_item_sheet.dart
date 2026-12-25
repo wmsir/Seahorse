@@ -264,6 +264,7 @@ class _AppendItemSheetState extends State<AppendItemSheet> {
   }
 
   Widget _buildHeader() {
+    final surface = context.appSurface;
     return Container(
       padding: const EdgeInsets.only(top: 10, left: 20, right: 12, bottom: 8),
       child: Column(
@@ -273,7 +274,7 @@ class _AppendItemSheetState extends State<AppendItemSheet> {
               width: 36,
               height: 4,
               decoration: BoxDecoration(
-                color: Colors.grey.shade300,
+                color: surface.border,
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -283,13 +284,13 @@ class _AppendItemSheetState extends State<AppendItemSheet> {
             children: [
               const Icon(Icons.add_shopping_cart, color: AppColors.primary, size: 22),
               const SizedBox(width: 8),
-              const Text(
+              Text(
                 '追加消费项目',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: surface.textPrimary),
               ),
               const Spacer(),
               IconButton(
-                icon: const Icon(Icons.close, color: AppColors.textSecondary),
+                icon: Icon(Icons.close, color: surface.textSecondary),
                 onPressed: () => Navigator.pop(context),
               ),
             ],
@@ -300,13 +301,14 @@ class _AppendItemSheetState extends State<AppendItemSheet> {
   }
 
   Widget _buildSpaceInfoBanner() {
+    final surface = context.appSurface;
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: AppColors.primary.withOpacity(0.08),
+        color: AppColors.primary.withOpacity(0.1),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppColors.primary.withOpacity(0.2)),
+        border: Border.all(color: AppColors.primary.withOpacity(0.25)),
       ),
       child: Row(
         children: [
@@ -325,22 +327,32 @@ class _AppendItemSheetState extends State<AppendItemSheet> {
               children: [
                 Row(
                   children: [
-                    Text(
-                      widget.space.spaceName,
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: AppColors.textPrimary),
+                    Flexible(
+                      child: Text(
+                        widget.space.spaceName,
+                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: surface.textPrimary),
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                     const SizedBox(width: 8),
                     if (widget.space.currentCustomerName != null)
-                      Text(
-                        '(${widget.space.currentCustomerName})',
-                        style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                      Flexible(
+                        child: Text(
+                          '(${widget.space.currentCustomerName})',
+                          style: TextStyle(fontSize: 12, color: surface.textSecondary),
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                   ],
                 ),
                 const SizedBox(height: 2),
                 Text(
                   '当前账单: ¥${widget.space.currentBillAmount.toStringAsFixed(2)} · 已点 ${widget.space.currentItemCount} 项',
-                  style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: surface.textSecondary,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
                 ),
               ],
             ),
@@ -348,7 +360,7 @@ class _AppendItemSheetState extends State<AppendItemSheet> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: surface.surface,
               borderRadius: BorderRadius.circular(6),
               border: Border.all(color: AppColors.primary.withOpacity(0.3)),
             ),
@@ -363,14 +375,15 @@ class _AppendItemSheetState extends State<AppendItemSheet> {
   }
 
   Widget _buildSearchBar() {
+    final surface = context.appSurface;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
       child: TextField(
         controller: _searchController,
         decoration: InputDecoration(
           hintText: '搜索项目名称、分类或拼音...',
-          hintStyle: const TextStyle(fontSize: 13, color: AppColors.textMuted),
-          prefixIcon: const Icon(Icons.search, size: 20, color: AppColors.textSecondary),
+          hintStyle: TextStyle(fontSize: 13, color: surface.textMuted),
+          prefixIcon: Icon(Icons.search, size: 20, color: surface.textSecondary),
           suffixIcon: _searchQuery.isNotEmpty
               ? IconButton(
                   icon: const Icon(Icons.clear, size: 18),
@@ -382,7 +395,7 @@ class _AppendItemSheetState extends State<AppendItemSheet> {
               : null,
           contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 12),
           filled: true,
-          fillColor: Colors.grey.shade100,
+          fillColor: surface.surfaceMuted,
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(10),
             borderSide: BorderSide.none,
@@ -396,6 +409,7 @@ class _AppendItemSheetState extends State<AppendItemSheet> {
   }
 
   Widget _buildCategoryFilter() {
+    final surface = context.appSurface;
     final cats = _categories;
     return SizedBox(
       height: 38,
@@ -413,12 +427,12 @@ class _AppendItemSheetState extends State<AppendItemSheet> {
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                color: isSelected ? Colors.white : AppColors.textPrimary,
+                color: isSelected ? Colors.white : surface.textPrimary,
               ),
             ),
             selected: isSelected,
             selectedColor: AppColors.primary,
-            backgroundColor: Colors.grey.shade100,
+            backgroundColor: surface.surfaceMuted,
             onSelected: (val) {
               if (val) setState(() => _selectedCategory = cat);
             },
@@ -445,6 +459,7 @@ class _AppendItemSheetState extends State<AppendItemSheet> {
   }
 
   Widget _buildProductListWithConfig() {
+    final surface = context.appSurface;
     final list = _filteredProducts;
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
@@ -452,9 +467,9 @@ class _AppendItemSheetState extends State<AppendItemSheet> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const Text(
+            Text(
               '请勾选或添加需要追加的项目 (支持多选)',
-              style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.textSecondary),
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: surface.textSecondary),
             ),
             if (_selectedQuantities.isNotEmpty)
               Text(
@@ -470,15 +485,15 @@ class _AppendItemSheetState extends State<AppendItemSheet> {
           return Container(
             margin: const EdgeInsets.only(bottom: 10),
             decoration: BoxDecoration(
-              color: isSelected ? AppColors.primary.withOpacity(0.04) : Colors.white,
+              color: isSelected ? AppColors.primary.withOpacity(0.08) : surface.surface,
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
-                color: isSelected ? AppColors.primary : Colors.grey.shade200,
+                color: isSelected ? AppColors.primary : surface.border,
                 width: isSelected ? 1.5 : 1,
               ),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withOpacity(0.02),
+                  color: Colors.black.withOpacity(0.03),
                   blurRadius: 4,
                   offset: const Offset(0, 1),
                 ),
@@ -535,7 +550,7 @@ class _AppendItemSheetState extends State<AppendItemSheet> {
                             style: TextStyle(
                               fontWeight: FontWeight.bold,
                               fontSize: 15,
-                              color: isSelected ? AppColors.primaryDark : AppColors.textPrimary,
+                              color: isSelected ? AppColors.primary : surface.textPrimary,
                             ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -570,12 +585,12 @@ class _AppendItemSheetState extends State<AppendItemSheet> {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                           decoration: BoxDecoration(
-                            color: Colors.grey.shade100,
+                            color: surface.surfaceMuted,
                             borderRadius: BorderRadius.circular(4),
                           ),
                           child: Text(
                             prod.category,
-                            style: const TextStyle(fontSize: 10, color: AppColors.textSecondary),
+                            style: TextStyle(fontSize: 10, color: surface.textSecondary),
                           ),
                         ),
                         if (prod.durationMinutes > 0) ...[
@@ -626,30 +641,35 @@ class _AppendItemSheetState extends State<AppendItemSheet> {
                         else
                           Container(
                             decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(6),
-                              border: Border.all(color: Colors.grey.shade300),
+                              color: surface.surface,
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(color: surface.border),
                             ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 IconButton(
-                                  icon: const Icon(Icons.remove, size: 14),
-                                  constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                                  icon: const Icon(Icons.remove, size: 16),
+                                  constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
                                   padding: EdgeInsets.zero,
                                   onPressed: () => _decrementProduct(prod),
                                 ),
                                 Container(
-                                  constraints: const BoxConstraints(minWidth: 24),
+                                  constraints: const BoxConstraints(minWidth: 26),
                                   alignment: Alignment.center,
                                   child: Text(
                                     '$qty',
-                                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.primary),
+                                    style: const TextStyle(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.bold,
+                                      color: AppColors.primary,
+                                      fontFeatures: [FontFeature.tabularFigures()],
+                                    ),
                                   ),
                                 ),
                                 IconButton(
-                                  icon: const Icon(Icons.add, size: 14),
-                                  constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                                  icon: const Icon(Icons.add, size: 16),
+                                  constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
                                   padding: EdgeInsets.zero,
                                   onPressed: () => _incrementProduct(prod),
                                 ),
@@ -683,23 +703,24 @@ class _AppendItemSheetState extends State<AppendItemSheet> {
   }
 
   Widget _buildConfigSection() {
+    final surface = context.appSurface;
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.grey.shade50,
+        color: surface.surfaceMuted,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.grey.shade200),
+        border: Border.all(color: surface.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
-              Icon(Icons.tune, size: 16, color: AppColors.primary),
-              SizedBox(width: 6),
+              const Icon(Icons.tune, size: 16, color: AppColors.primary),
+              const SizedBox(width: 6),
               Text(
                 '加项参数与服务配置',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.textPrimary),
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: surface.textPrimary),
               ),
             ],
           ),
@@ -744,9 +765,9 @@ class _AppendItemSheetState extends State<AppendItemSheet> {
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: surface.surface,
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: Colors.grey.shade300),
+                    border: Border.all(color: surface.border),
                   ),
                   child: Builder(
                     builder: (context) {
@@ -827,19 +848,19 @@ class _AppendItemSheetState extends State<AppendItemSheet> {
                   });
                 },
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   decoration: BoxDecoration(
-                    color: isTagInNotes ? AppColors.primary.withOpacity(0.12) : Colors.white,
+                    color: isTagInNotes ? AppColors.primary.withOpacity(0.14) : surface.surface,
                     borderRadius: BorderRadius.circular(6),
                     border: Border.all(
-                      color: isTagInNotes ? AppColors.primary : Colors.grey.shade300,
+                      color: isTagInNotes ? AppColors.primary : surface.border,
                     ),
                   ),
                   child: Text(
                     tag,
                     style: TextStyle(
-                      fontSize: 11,
-                      color: isTagInNotes ? AppColors.primaryDark : AppColors.textSecondary,
+                      fontSize: 11.5,
+                      color: isTagInNotes ? AppColors.primary : surface.textSecondary,
                       fontWeight: isTagInNotes ? FontWeight.bold : FontWeight.normal,
                     ),
                   ),
@@ -852,20 +873,20 @@ class _AppendItemSheetState extends State<AppendItemSheet> {
             controller: _notesController,
             decoration: InputDecoration(
               hintText: '输入加项特殊说明（如额外加艾绒、茶饮加蜂蜜等）...',
-              hintStyle: const TextStyle(fontSize: 12, color: AppColors.textMuted),
+              hintStyle: TextStyle(fontSize: 12, color: surface.textMuted),
               contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
               filled: true,
-              fillColor: Colors.white,
+              fillColor: surface.surface,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(8),
-                borderSide: BorderSide(color: Colors.grey.shade300),
+                borderSide: BorderSide(color: surface.border),
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(8),
-                borderSide: BorderSide(color: Colors.grey.shade300),
+                borderSide: BorderSide(color: surface.border),
               ),
             ),
-            style: const TextStyle(fontSize: 12),
+            style: TextStyle(fontSize: 12, color: surface.textPrimary),
           ),
         ],
       ),
@@ -873,14 +894,16 @@ class _AppendItemSheetState extends State<AppendItemSheet> {
   }
 
   Widget _buildBottomBar() {
+    final surface = context.appSurface;
     final hasSelection = _totalSelectedCount > 0;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: surface.surface,
+        border: Border(top: BorderSide(color: surface.border)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.06),
+            color: Colors.black.withOpacity(0.08),
             offset: const Offset(0, -3),
             blurRadius: 8,
           ),
@@ -966,6 +989,7 @@ class _AppendItemSheetState extends State<AppendItemSheet> {
       builder: (ctx) {
         return StatefulBuilder(
           builder: (sheetCtx, setSheetState) {
+            final surface = sheetCtx.appSurface;
             return Container(
               padding: EdgeInsets.only(
                 left: 16,
@@ -973,9 +997,9 @@ class _AppendItemSheetState extends State<AppendItemSheet> {
                 top: 16,
                 bottom: MediaQuery.of(sheetCtx).viewInsets.bottom + 16,
               ),
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+              decoration: BoxDecoration(
+                color: surface.surface,
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -984,19 +1008,19 @@ class _AppendItemSheetState extends State<AppendItemSheet> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text(
-                        '📝 管理门店常用服务要求与备注',
-                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                      Text(
+                        '管理门店常用服务要求与备注',
+                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: surface.textPrimary),
                       ),
                       IconButton(
-                        icon: const Icon(Icons.close, size: 20),
+                        icon: Icon(Icons.close, size: 20, color: surface.textSecondary),
                         onPressed: () => Navigator.pop(sheetCtx),
                       ),
                     ],
                   ),
-                  const Text(
+                  Text(
                     '此处增删标签将与浏览器管理后台及所有终端实时双向同步。',
-                    style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                    style: TextStyle(fontSize: 11, color: surface.textSecondary),
                   ),
                   const SizedBox(height: 12),
                   ConstrainedBox(

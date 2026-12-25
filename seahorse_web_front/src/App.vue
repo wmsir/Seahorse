@@ -72,18 +72,29 @@ html, body, #app {
   padding: 0;
   width: 100%;
   height: 100%;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  background-color: #f8fafc;
-  color: #0f172a;
+  font-family: var(--fwpt-font-sans);
+  background-color: var(--fwpt-bg-page);
+  color: var(--fwpt-text-main);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  overflow-wrap: break-word;
+  scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
 }
 * {
   box-sizing: border-box;
 }
 
+h1, h2, h3 {
+  text-wrap: balance;
+}
+
+img, video {
+  max-inline-size: 100%;
+  block-size: auto;
+}
+
 .seahorse-lang-select {
-  width: 138px;
+  width: 132px;
   flex-shrink: 0;
 }
 
@@ -92,6 +103,75 @@ html, body, #app {
 .el-sub-menu__title {
   min-width: 0;
   max-width: 100%;
+}
+
+/* 等宽表格与金额数字，防止动态刷新抖动 */
+.el-table,
+.stat-value,
+.due-val-big,
+.cell-price {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 移动端与窄屏表格滚动顺滑 + 弹窗宽度保护 */
+.el-table {
+  max-width: 100%;
+}
+
+@media (max-width: 768px) {
+  .el-dialog {
+    --el-dialog-width: 94vw !important;
+    max-width: calc(100dvw - 24px) !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
+  }
+
+  .el-drawer.rtl,
+  .el-drawer.ltr {
+    max-width: min(88dvw, 380px) !important;
+  }
+
+  .el-card__header,
+  .el-card__body {
+    padding: 12px 14px !important;
+  }
+}
+
+/* 深色模式语义卡片、表格与输入框协同护眼 */
+html.dark .el-card {
+  background-color: var(--fwpt-bg-surface);
+  border-color: var(--fwpt-border-color);
+  color: var(--fwpt-text-main);
+}
+
+html.dark .el-card__header {
+  border-bottom-color: var(--fwpt-border-subtle);
+}
+
+html.dark .el-dialog,
+html.dark .el-drawer,
+html.dark .el-popover.el-popper {
+  background-color: var(--fwpt-bg-surface);
+  border-color: var(--fwpt-border-color);
+  color: var(--fwpt-text-main);
+}
+
+html.dark .el-table {
+  --el-table-bg-color: var(--fwpt-bg-surface);
+  --el-table-tr-bg-color: var(--fwpt-bg-surface);
+  --el-table-header-bg-color: var(--fwpt-bg-surface-subtle);
+  --el-table-row-hover-bg-color: rgba(20, 184, 166, 0.1);
+  --el-table-border-color: var(--fwpt-border-subtle);
+  --el-table-text-color: var(--fwpt-text-main);
+  --el-table-header-text-color: var(--fwpt-text-secondary);
+}
+
+html.dark .el-menu {
+  background-color: var(--fwpt-bg-surface) !important;
+  --el-menu-bg-color: var(--fwpt-bg-surface);
+  --el-menu-text-color: var(--fwpt-text-secondary);
+  --el-menu-hover-bg-color: rgba(20, 184, 166, 0.12);
+  --el-menu-active-color: var(--fwpt-brand-seahorse);
 }
 
 html[dir='rtl'] .layout-container,

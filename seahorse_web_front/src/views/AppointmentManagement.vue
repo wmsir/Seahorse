@@ -2057,12 +2057,12 @@ const handleSaveAppointment = async () => {
 }
 
 .m-day-cell.is-today {
-  background-color: #eff6ff;
+  background-color: #f0fdfa;
 }
 
 .m-day-cell.is-selected {
-  background-color: #e0f2fe;
-  box-shadow: inset 0 0 0 2px #0284c7;
+  background-color: #ccfbf1;
+  box-shadow: inset 0 0 0 2px #0d9488;
 }
 
 .m-day-cell.is-weekend-cell {
@@ -2125,12 +2125,13 @@ const handleSaveAppointment = async () => {
 }
 
 .m-apt-badge {
-  background: #0284c7;
+  background: #0d9488;
   color: #ffffff;
   font-size: 10px;
   font-weight: 700;
   padding: 1px 5px;
   border-radius: 10px;
+  font-variant-numeric: tabular-nums;
 }
 
 .m-day-pills {
@@ -2175,6 +2176,59 @@ const handleSaveAppointment = async () => {
 .month-day-detail-box {
   margin-top: 16px;
   border-radius: 8px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--fwpt-border-base, #e2e8f0);
+}
+
+@media (max-width: 768px) {
+  .month-calendar-grid {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .m-week-header-row,
+  .m-days-grid {
+    min-width: 620px;
+  }
+  .m-day-cell {
+    min-height: 78px;
+  }
+}
+
+:global(html.dark) .main-card,
+:global(html.dark) .month-calendar-grid,
+:global(html.dark) .month-day-detail-box {
+  background: var(--fwpt-bg-card);
+  border-color: var(--fwpt-border-base);
+}
+:global(html.dark) .m-week-header-row {
+  background: var(--fwpt-bg-subtle);
+  border-bottom-color: var(--fwpt-border-base);
+}
+:global(html.dark) .m-week-header-cell {
+  color: var(--fwpt-text-secondary);
+}
+:global(html.dark) .m-day-cell {
+  border-color: var(--fwpt-border-subtle);
+}
+:global(html.dark) .m-day-cell:hover {
+  background-color: var(--fwpt-bg-subtle);
+}
+:global(html.dark) .m-day-cell.not-current-month {
+  background-color: #0d1522;
+}
+:global(html.dark) .m-day-cell.is-weekend-cell {
+  background-color: rgba(30, 41, 59, 0.35);
+}
+:global(html.dark) .m-day-cell.is-holiday-cell {
+  background-color: rgba(239, 68, 68, 0.08);
+}
+:global(html.dark) .m-day-cell.is-today {
+  background-color: rgba(20, 184, 166, 0.14);
+}
+:global(html.dark) .m-day-cell.is-selected {
+  background-color: rgba(20, 184, 166, 0.24);
+  box-shadow: inset 0 0 0 2px #2dd4bf;
+}
+:global(html.dark) .m-day-number {
+  color: var(--fwpt-text-main);
 }
 </style>

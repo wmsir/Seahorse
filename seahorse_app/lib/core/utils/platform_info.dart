@@ -32,7 +32,7 @@ class PlatformInfoUtils {
   }
 
   /// 当前应用权威版本号（全端统一源）
-  static const String currentVersion = '1.0.3';
+  static const String currentVersion = '1.0.4';
 
   /// 动态获取平台专属版本字符串（严禁跨平台错标）
   static String getFullVersionString({String version = currentVersion}) {

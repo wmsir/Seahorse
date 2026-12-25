@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants/constants.dart';
 import '../../core/constants/member_level_helper.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/utils/app_feedback.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/utils/phone_caller.dart';
 import '../../models/member_model.dart';
@@ -96,15 +98,11 @@ class _MemberDetailDialogState extends State<MemberDetailDialog> with SingleTick
     final name = _nameController.text.trim();
     final phone = _phoneController.text.trim();
     if (name.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('会员姓名不能为空'), backgroundColor: AppColors.error),
-      );
+      AppFeedback.error(context, '会员姓名不能为空');
       return;
     }
     if (phone.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('联系手机不能为空'), backgroundColor: AppColors.error),
-      );
+      AppFeedback.error(context, '联系手机不能为空');
       return;
     }
 
@@ -135,14 +133,10 @@ class _MemberDetailDialogState extends State<MemberDetailDialog> with SingleTick
         final matched = _levels.firstWhere((l) => l['code'] == _selectedLevel, orElse: () => _levels[0]);
         widget.member.levelName = matched['name']!.split(' ')[0];
 
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('✅ 会员信息已保存并同步至服务器！'), backgroundColor: AppColors.success),
-        );
+        AppFeedback.success(context, '会员信息已保存并同步至服务器');
         Navigator.pop(context);
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('保存失败，请检查网络或服务端状态'), backgroundColor: AppColors.error),
-        );
+        AppFeedback.error(context, '保存失败，请检查网络或服务端状态');
       }
     }
   }
@@ -260,9 +254,13 @@ class _MemberDetailDialogState extends State<MemberDetailDialog> with SingleTick
                       children: [
                         Row(
                           children: [
-                            Text(
-                              widget.member.name,
-                              style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold),
+                            Flexible(
+                              child: Text(
+                                widget.member.name,
+                                style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
                             const SizedBox(width: 8),
                             Container(
@@ -279,30 +277,36 @@ class _MemberDetailDialogState extends State<MemberDetailDialog> with SingleTick
                             ),
                           ],
                         ),
-                        const SizedBox(height: 4),
+                        const SizedBox(height: 6),
                         Row(
                           children: [
-                            Text(
-                              '卡号: ${widget.member.memberNo} · ${widget.member.phone}',
-                              style: const TextStyle(color: Colors.white70, fontSize: 12),
+                            Flexible(
+                              child: Text(
+                                '卡号: ${widget.member.memberNo} · ${widget.member.phone}',
+                                style: const TextStyle(
+                                  color: Colors.white70,
+                                  fontSize: 12,
+                                  fontFeatures: [FontFeature.tabularFigures()],
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
                             const SizedBox(width: 6),
-                            InkWell(
-                              onTap: () => PhoneCaller.call(context, widget.member.phone, targetName: widget.member.name),
-                              borderRadius: BorderRadius.circular(6),
-                              child: Container(
-                                width: 22,
-                                height: 22,
-                                alignment: Alignment.center,
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFF10B981).withOpacity(0.2),
-                                  borderRadius: BorderRadius.circular(6),
-                                  border: Border.all(
-                                    color: const Color(0xFF10B981).withOpacity(0.4),
-                                    width: 0.8,
+                            Tooltip(
+                              message: '拨打电话',
+                              child: Material(
+                                color: const Color(0xFF10B981).withOpacity(0.22),
+                                borderRadius: BorderRadius.circular(18),
+                                child: InkWell(
+                                  onTap: () => PhoneCaller.call(context, widget.member.phone, targetName: widget.member.name),
+                                  borderRadius: BorderRadius.circular(18),
+                                  child: const SizedBox(
+                                    width: 34,
+                                    height: 34,
+                                    child: Icon(Icons.phone, size: 16, color: Color(0xFF34D399)),
                                   ),
                                 ),
-                                child: const Icon(Icons.phone, size: 12, color: Color(0xFF10B981)),
                               ),
                             ),
                           ],
@@ -479,6 +483,8 @@ class _MemberDetailDialogState extends State<MemberDetailDialog> with SingleTick
 
   // ==================== TAB 2: 资产与积分统计 ====================
   Widget _buildAssetsTab() {
+    final surface = context.appSurface;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final nextRule = MemberLevelHelper.getNextRule(_points);
     final pointsToNext = MemberLevelHelper.getPointsToNext(_points);
     final progress = MemberLevelHelper.getProgressRatio(_points);
@@ -492,13 +498,17 @@ class _MemberDetailDialogState extends State<MemberDetailDialog> with SingleTick
             padding: const EdgeInsets.all(14),
             margin: const EdgeInsets.only(bottom: 14),
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFFFFFBEB), Color(0xFFFFFFFF)],
+              gradient: LinearGradient(
+                colors: isDark
+                    ? [const Color(0xFF451A03).withOpacity(0.45), surface.surface]
+                    : [const Color(0xFFFFFBEB), const Color(0xFFFFFFFF)],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: const Color(0xFFFED7AA)),
+              border: Border.all(
+                color: isDark ? const Color(0xFFF59E0B).withOpacity(0.4) : const Color(0xFFFED7AA),
+              ),
               boxShadow: [
                 BoxShadow(
                   color: Colors.amber.withOpacity(0.06),
@@ -519,7 +529,11 @@ class _MemberDetailDialogState extends State<MemberDetailDialog> with SingleTick
                         const SizedBox(width: 6),
                         Text(
                           widget.member.levelName,
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Color(0xFF78350F)),
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 15,
+                            color: isDark ? const Color(0xFFFDE68A) : const Color(0xFF78350F),
+                          ),
                         ),
                       ],
                     ),
@@ -538,11 +552,14 @@ class _MemberDetailDialogState extends State<MemberDetailDialog> with SingleTick
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text('当前成长积分: $_points 分', style: const TextStyle(fontSize: 12, color: Color(0xFF475569))),
+                    Text('当前成长积分: $_points 分', style: TextStyle(fontSize: 12, color: surface.textSecondary)),
                     if (nextRule != null)
-                      Text(
-                        '距【${nextRule.levelName}】差 $pointsToNext 分',
-                        style: const TextStyle(fontSize: 12, color: Color(0xFFEA580C), fontWeight: FontWeight.bold),
+                      Flexible(
+                        child: Text(
+                          '距【${nextRule.levelName}】差 $pointsToNext 分',
+                          style: const TextStyle(fontSize: 12, color: Color(0xFFEA580C), fontWeight: FontWeight.bold),
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       )
                     else
                       const Text(
@@ -557,7 +574,7 @@ class _MemberDetailDialogState extends State<MemberDetailDialog> with SingleTick
                   child: LinearProgressIndicator(
                     value: progress,
                     minHeight: 8,
-                    backgroundColor: const Color(0xFFE2E8F0),
+                    backgroundColor: surface.border,
                     valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFFF59E0B)),
                   ),
                 ),
@@ -569,9 +586,9 @@ class _MemberDetailDialogState extends State<MemberDetailDialog> with SingleTick
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: const Color(0xFFF8FAFC),
+              color: surface.surfaceMuted,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppColors.border),
+              border: Border.all(color: surface.border),
             ),
             child: Column(
               children: [
@@ -579,7 +596,7 @@ class _MemberDetailDialogState extends State<MemberDetailDialog> with SingleTick
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     _buildStatBlock('卡内储值余额', Formatters.currency(widget.member.balance), color: AppColors.primary),
-                    _buildStatBlock('累计消费金额', Formatters.currency(widget.member.totalSpent), color: Colors.amber.shade800),
+                    _buildStatBlock('累计消费金额', Formatters.currency(widget.member.totalSpent), color: Colors.amber.shade700),
                   ],
                 ),
                 const Divider(height: 24),
@@ -617,7 +634,7 @@ class _MemberDetailDialogState extends State<MemberDetailDialog> with SingleTick
             children: [
               const Icon(Icons.confirmation_num_outlined, size: 16, color: AppColors.primary),
               const SizedBox(width: 6),
-              Text('专属次卡列表 (${widget.member.timesCards.length} 张)', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+              Text('专属次卡列表 (${widget.member.timesCards.length} 张)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: surface.textPrimary)),
             ],
           ),
           const SizedBox(height: 8),
@@ -625,27 +642,29 @@ class _MemberDetailDialogState extends State<MemberDetailDialog> with SingleTick
             Container(
               padding: const EdgeInsets.all(20),
               alignment: Alignment.center,
-              child: const Text('暂无可用次卡', style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
+              child: Text('暂无可用次卡', style: TextStyle(color: surface.textMuted, fontSize: 12)),
             )
           else
             ...widget.member.timesCards.map((c) => Container(
               margin: const EdgeInsets.only(bottom: 8),
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: surface.surface,
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: AppColors.border),
+                border: Border.all(color: surface.border),
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(c.templateName, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                      const SizedBox(height: 2),
-                      Text('有效期至: ${c.expireDate}', style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
-                    ],
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(c.templateName, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: surface.textPrimary)),
+                        const SizedBox(height: 2),
+                        Text('有效期至: ${c.expireDate}', style: TextStyle(fontSize: 11, color: surface.textMuted)),
+                      ],
+                    ),
                   ),
                   Text('剩余 ${c.remainingCount}/${c.totalCount} 次', style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary, fontSize: 13)),
                 ],
@@ -657,17 +676,19 @@ class _MemberDetailDialogState extends State<MemberDetailDialog> with SingleTick
   }
 
   Widget _buildStatBlock(String title, String value, {Color? color, bool isPoints = false}) {
+    final surface = context.appSurface;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(title, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+        Text(title, style: TextStyle(fontSize: 12, color: surface.textSecondary)),
         const SizedBox(height: 4),
         Text(
           value,
           style: TextStyle(
             fontSize: 17,
             fontWeight: FontWeight.bold,
-            color: color ?? AppColors.textPrimary,
+            color: color ?? surface.textPrimary,
+            fontFeatures: const [FontFeature.tabularFigures()],
           ),
         ),
       ],
@@ -676,6 +697,7 @@ class _MemberDetailDialogState extends State<MemberDetailDialog> with SingleTick
 
   // ==================== TAB 3: 消费记录与履约账单 ====================
   Widget _buildOrdersTab() {
+    final surface = context.appSurface;
     if (_isLoadingOrders) {
       return const Center(child: CircularProgressIndicator());
     }
@@ -683,12 +705,12 @@ class _MemberDetailDialogState extends State<MemberDetailDialog> with SingleTick
       return Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
-          children: const [
-            Icon(Icons.receipt_long_outlined, size: 48, color: AppColors.textMuted),
-            SizedBox(height: 12),
-            Text('暂无消费记录', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.textSecondary)),
-            SizedBox(height: 4),
-            Text('会员开单收银后，消费金额与流水将在此保持双端一致展示', style: TextStyle(fontSize: 11, color: AppColors.textMuted)),
+          children: [
+            Icon(Icons.receipt_long_outlined, size: 48, color: surface.textMuted),
+            const SizedBox(height: 12),
+            Text('暂无消费记录', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: surface.textSecondary)),
+            const SizedBox(height: 4),
+            Text('会员开单收银后，消费金额与流水将在此保持双端一致展示', style: TextStyle(fontSize: 11, color: surface.textMuted)),
           ],
         ),
       );
@@ -709,9 +731,9 @@ class _MemberDetailDialogState extends State<MemberDetailDialog> with SingleTick
         return Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: surface.surface,
             borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: AppColors.border),
+            border: Border.all(color: surface.border),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -719,19 +741,33 @@ class _MemberDetailDialogState extends State<MemberDetailDialog> with SingleTick
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('单号: $orderNo', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                  Text('实付 ￥$actualAmount', style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold, fontSize: 14)),
+                  Expanded(
+                    child: Text(
+                      '单号: $orderNo',
+                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: surface.textPrimary),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  Text(
+                    '实付 ￥$actualAmount',
+                    style: const TextStyle(
+                      color: AppColors.primary,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 14,
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
+                  ),
                 ],
               ),
               const SizedBox(height: 6),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('时间: $settledAt', style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
+                  Text('时间: $settledAt', style: TextStyle(fontSize: 11, color: surface.textMuted)),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF10B981).withOpacity(0.1),
+                      color: const Color(0xFF10B981).withOpacity(0.14),
                       borderRadius: BorderRadius.circular(4),
                     ),
                     child: Text(
@@ -859,6 +895,7 @@ class _MemberDetailDialogState extends State<MemberDetailDialog> with SingleTick
   }
 
   Widget _buildMemoryTagChip(String tag) {
+    final surface = context.appSurface;
     final hasTag = _notesController.text.contains(tag);
     return InkWell(
       onTap: () {
@@ -874,12 +911,12 @@ class _MemberDetailDialogState extends State<MemberDetailDialog> with SingleTick
       },
       borderRadius: BorderRadius.circular(20),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
-          color: hasTag ? AppColors.primary.withOpacity(0.12) : AppColors.background,
+          color: hasTag ? AppColors.primary.withOpacity(0.14) : surface.surfaceMuted,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: hasTag ? AppColors.primary : AppColors.border,
+            color: hasTag ? AppColors.primary : surface.border,
             width: hasTag ? 1.2 : 0.8,
           ),
         ),
@@ -893,9 +930,9 @@ class _MemberDetailDialogState extends State<MemberDetailDialog> with SingleTick
             Text(
               tag,
               style: TextStyle(
-                fontSize: 11,
+                fontSize: 11.5,
                 fontWeight: hasTag ? FontWeight.bold : FontWeight.normal,
-                color: hasTag ? AppColors.primary : AppColors.textSecondary,
+                color: hasTag ? AppColors.primary : surface.textSecondary,
               ),
             ),
           ],

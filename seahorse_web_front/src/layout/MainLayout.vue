@@ -2,18 +2,47 @@
   <el-container class="layout-container">
     <!-- 顶部导航栏 -->
     <el-header class="layout-header">
-      <div class="brand-box">
-        <div class="brand-logo" title="海马智慧门店 · 海马会员，记住每位好客。" aria-hidden="true">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 3.2C14.5 3.2 15.8 4.2 16.2 5.5L19.8 6C20.4 6.1 20.4 7.3 19.8 7.5L16 8.2C15.2 8.5 15 9.4 16 10.4C17.8 12 17.8 14.8 15.6 16.6C13.8 18 12.6 19.2 12.8 20.4C13 21.3 14.2 21.6 14.8 20.9C15.3 20.3 14.9 19.5 14.2 19.6C15.6 19.2 16.6 20.4 15.8 21.7C14.8 23 12 22.8 11 21C10 19.2 10.6 17.2 11.8 15.4C12.8 13.8 12.8 11.8 11.6 9.8C10.4 7.8 10.4 4.8 12.5 3.2Z" fill="currentColor" fill-opacity="0.24"/><path d="M11.2 4.4L10.2 2.5L12 3.4L12.8 1.8L13.8 3.3"/><path d="M12 10.5L8.2 9.6C7.6 11.2 7.6 12.8 8.4 14.2L12.2 13.6" fill="currentColor" fill-opacity="0.18"/><path d="M12.4 12L8 11.9"/><path d="M13.5 11.8C14.8 11.8 15.8 12 16.8 12.4"/><path d="M13.4 13.8C14.6 13.8 15.5 14 16.4 14.4"/><circle cx="14.2" cy="6.1" r="1" fill="currentColor" stroke="none"/><path d="M5.2 3.4l.65 1.45L7.3 5.5l-1.45.65L5.2 7.6l-.65-1.45L3.1 5.5l1.45-.65L5.2 3.4z" fill="currentColor" stroke="none"/></svg>
-        </div>
-        <div class="brand-text">
-          <div class="brand-title">
-            <span class="brand-title-main">海马智慧门店</span>
-            <span class="brand-sub">Seahorse Store</span>
+      <div class="header-left-group">
+        <!-- 移动端/平板抽屉菜单触发按钮 (<= 960px) -->
+        <button
+          type="button"
+          class="nav-toggle-btn mobile-only"
+          :aria-expanded="mobileDrawerVisible"
+          aria-label="打开导航菜单"
+          title="打开导航菜单"
+          @click="mobileDrawerVisible = !mobileDrawerVisible"
+        >
+          <el-icon :size="20"><Menu /></el-icon>
+        </button>
+
+        <!-- 桌面端侧边栏折叠/展开切换按钮 (> 960px) -->
+        <button
+          type="button"
+          class="nav-toggle-btn desktop-only"
+          :aria-expanded="!sidebarCollapsed"
+          :aria-label="sidebarCollapsed ? '展开侧边导航栏' : '收起侧边导航栏'"
+          :title="sidebarCollapsed ? '展开侧边导航栏' : '收起侧边导航栏'"
+          @click="toggleSidebarCollapsed"
+        >
+          <el-icon :size="18">
+            <Expand v-if="sidebarCollapsed" />
+            <Fold v-else />
+          </el-icon>
+        </button>
+
+        <div class="brand-box">
+          <div class="brand-logo" title="海马智慧门店 · 海马会员，记住每位好客。" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12.5 3.2C14.5 3.2 15.8 4.2 16.2 5.5L19.8 6C20.4 6.1 20.4 7.3 19.8 7.5L16 8.2C15.2 8.5 15 9.4 16 10.4C17.8 12 17.8 14.8 15.6 16.6C13.8 18 12.6 19.2 12.8 20.4C13 21.3 14.2 21.6 14.8 20.9C15.3 20.3 14.9 19.5 14.2 19.6C15.6 19.2 16.6 20.4 15.8 21.7C14.8 23 12 22.8 11 21C10 19.2 10.6 17.2 11.8 15.4C12.8 13.8 12.8 11.8 11.6 9.8C10.4 7.8 10.4 4.8 12.5 3.2Z" fill="currentColor" fill-opacity="0.24"/><path d="M11.2 4.4L10.2 2.5L12 3.4L12.8 1.8L13.8 3.3"/><path d="M12 10.5L8.2 9.6C7.6 11.2 7.6 12.8 8.4 14.2L12.2 13.6" fill="currentColor" fill-opacity="0.18"/><path d="M12.4 12L8 11.9"/><path d="M13.5 11.8C14.8 11.8 15.8 12 16.8 12.4"/><path d="M13.4 13.8C14.6 13.8 15.5 14 16.4 14.4"/><circle cx="14.2" cy="6.1" r="1" fill="currentColor" stroke="none"/><path d="M5.2 3.4l.65 1.45L7.3 5.5l-1.45.65L5.2 7.6l-.65-1.45L3.1 5.5l1.45-.65L5.2 3.4z" fill="currentColor" stroke="none"/></svg>
           </div>
-          <div class="brand-slogan" title="品牌口号：海马会员，记住每位好客。">
-            <span class="slogan-sparkle" aria-hidden="true">✦</span>
-            <span class="slogan-words">海马会员，记住每位好客。</span>
+          <div class="brand-text">
+            <div class="brand-title">
+              <span class="brand-title-main">海马智慧门店</span>
+              <span class="brand-sub">Seahorse Store</span>
+            </div>
+            <div class="brand-slogan" title="品牌口号：海马会员，记住每位好客。">
+              <span class="slogan-sparkle" aria-hidden="true">✦</span>
+              <span class="slogan-words">海马会员，记住每位好客。</span>
+            </div>
           </div>
         </div>
       </div>
@@ -313,6 +342,21 @@
           </span>
         </div>
 
+        <!-- 外观主题深色/浅色一键切换按钮 -->
+        <button
+          type="button"
+          class="theme-toggle-btn"
+          :aria-pressed="isWebDark"
+          :aria-label="isWebDark ? '切换至浅色外观' : '切换至深色外观'"
+          :title="isWebDark ? '当前深色模式，点击切换浅色外观' : '当前浅色模式，点击切换深色外观'"
+          @click="handleToggleWebDark"
+        >
+          <el-icon :size="16">
+            <Sunny v-if="isWebDark" />
+            <Moon v-else />
+          </el-icon>
+        </button>
+
         <div class="user-box">
           <el-dropdown trigger="click">
             <span class="user-info">
@@ -336,6 +380,15 @@
                 <el-dropdown-item v-if="isCustomerMember" @click="$router.push('/member-portal')">
                   <el-icon><Avatar /></el-icon> 我的个人档案
                 </el-dropdown-item>
+                <el-dropdown-item divided @click="handleSelectThemeMode('system')">
+                  <el-icon><Monitor /></el-icon> 外观：跟随系统 {{ webThemeMode === 'system' ? '✓' : '' }}
+                </el-dropdown-item>
+                <el-dropdown-item @click="handleSelectThemeMode('light')">
+                  <el-icon><Sunny /></el-icon> 外观：浅色模式 {{ webThemeMode === 'light' ? '✓' : '' }}
+                </el-dropdown-item>
+                <el-dropdown-item @click="handleSelectThemeMode('dark')">
+                  <el-icon><Moon /></el-icon> 外观：深色模式 {{ webThemeMode === 'dark' ? '✓' : '' }}
+                </el-dropdown-item>
                 <el-dropdown-item divided @click="handleLogout">
                   <el-icon><SwitchButton /></el-icon> 退出登录
                 </el-dropdown-item>
@@ -347,15 +400,48 @@
     </el-header>
 
     <el-container class="main-body">
-      <!-- 侧边菜单栏 -->
-      <el-aside width="220px" class="layout-aside">
+      <!-- 移动端抽屉遮罩层 (<= 960px) -->
+      <div
+        v-if="mobileDrawerVisible"
+        class="mobile-nav-backdrop"
+        aria-hidden="true"
+        @click="mobileDrawerVisible = false"
+      />
+
+      <!-- 侧边菜单栏（桌面端可折叠，移动端平滑侧滑抽屉） -->
+      <el-aside
+        :width="asideWidth"
+        class="layout-aside"
+        :class="{
+          'is-collapsed': isDesktopCollapsed,
+          'is-mobile-open': mobileDrawerVisible
+        }"
+        aria-label="主导航菜单"
+      >
+        <div class="mobile-aside-header">
+          <div class="mobile-aside-brand">
+            <span class="mobile-aside-dot"></span>
+            <span>海马智慧门店</span>
+          </div>
+          <button
+            type="button"
+            class="mobile-aside-close"
+            aria-label="关闭导航菜单"
+            @click="mobileDrawerVisible = false"
+          >
+            <el-icon :size="18"><Close /></el-icon>
+          </button>
+        </div>
+
         <el-menu
           :default-active="activeNavPath"
+          :collapse="isDesktopCollapsed"
+          :collapse-transition="false"
           router
           class="el-menu-vertical"
-          background-color="#ffffff"
-          text-color="#475569"
-          active-text-color="#0284c7"
+          background-color="transparent"
+          text-color="var(--fwpt-text-secondary)"
+          active-text-color="var(--fwpt-brand-seahorse)"
         >
           <!-- 1. 开发维护人专属菜单 (8大独立页签按业务域与配置域拆分) -->
           <template v-if="isPlatformDeveloper">
@@ -1335,7 +1421,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, h } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch, h } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useStoreConfig } from '../stores/store'
 import { useSystemDataStore } from '../stores/systemDataStore'
@@ -1353,6 +1439,13 @@ import {
 import { ElMessage, ElMessageBox, ElNotification, ElButton } from 'element-plus'
 import { isPlatformAdminRole, isTenantBossRole } from '../utils/systemConfig'
 import { SUPPORTED_LOCALES, currentLocale, setLocale, getLocaleNativeName, t as i18nT } from '../i18n'
+import {
+  isWebDark,
+  webThemeMode,
+  setWebThemeMode,
+  toggleWebDarkQuick,
+  type WebThemeMode
+} from '../utils/themeMode'
 
 const handleSeahorseLocaleChange = (next: string) => {
   const resolved = setLocale(next)
@@ -1364,6 +1457,61 @@ const route = useRoute()
 const storeConfig = useStoreConfig()
 const systemData = useSystemDataStore()
 const username = ref(localStorage.getItem('seahorse_user') || '管理员')
+
+// =============================================================================
+// 📐 响应式侧边栏折叠、移动端抽屉导航 & 深浅色主题切换
+// =============================================================================
+const SIDEBAR_COLLAPSED_KEY = 'seahorse_sidebar_collapsed'
+const sidebarCollapsed = ref<boolean>(localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === '1')
+const mobileDrawerVisible = ref<boolean>(false)
+const isCompactViewport = ref<boolean>(
+  typeof window !== 'undefined' ? window.matchMedia('(max-width: 960px)').matches : false
+)
+
+const isDesktopCollapsed = computed(() => sidebarCollapsed.value && !isCompactViewport.value)
+const asideWidth = computed(() => {
+  if (isCompactViewport.value) return '268px'
+  return sidebarCollapsed.value ? '68px' : '220px'
+})
+
+const toggleSidebarCollapsed = () => {
+  sidebarCollapsed.value = !sidebarCollapsed.value
+  try {
+    localStorage.setItem(SIDEBAR_COLLAPSED_KEY, sidebarCollapsed.value ? '1' : '0')
+  } catch {
+    // 忽略存储限制
+  }
+}
+
+const handleToggleWebDark = () => {
+  toggleWebDarkQuick()
+  ElMessage.success(isWebDark.value ? '已切换至深色外观' : '已切换至浅色外观')
+}
+
+const handleSelectThemeMode = (mode: WebThemeMode) => {
+  setWebThemeMode(mode)
+  const labels: Record<WebThemeMode, string> = {
+    system: '跟随系统外观',
+    light: '浅色模式',
+    dark: '深色模式'
+  }
+  ElMessage.success(`外观已切换为：${labels[mode]}`)
+}
+
+watch(
+  () => route.fullPath,
+  () => {
+    mobileDrawerVisible.value = false
+  }
+)
+
+let compactMq: MediaQueryList | null = null
+const handleCompactViewportChange = (ev: MediaQueryListEvent) => {
+  isCompactViewport.value = ev.matches
+  if (!ev.matches) {
+    mobileDrawerVisible.value = false
+  }
+}
 
 // =============================================================================
 // 🧭 全局快捷指令面板 (Ctrl + K)
@@ -1418,6 +1566,8 @@ const handleGlobalKeydown = (e: KeyboardEvent) => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
     e.preventDefault()
     openQuickCommandModal()
+  } else if (e.key === 'Escape' && mobileDrawerVisible.value) {
+    mobileDrawerVisible.value = false
   }
 }
 
@@ -2453,6 +2603,11 @@ const handleVisibilityChange = () => {
 
 onMounted(async () => {
   isLayoutUnmounted = false
+  if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+    compactMq = window.matchMedia('(max-width: 960px)')
+    isCompactViewport.value = compactMq.matches
+    compactMq.addEventListener?.('change', handleCompactViewportChange)
+  }
   window.addEventListener('keydown', handleGlobalKeydown)
   document.addEventListener('visibilitychange', handleVisibilityChange)
   // 如果是开发维护人，且当前在dashboard或根路径，重定向到全平台大盘概览
@@ -2515,6 +2670,7 @@ onMounted(async () => {
 
 onUnmounted(() => {
   isLayoutUnmounted = true
+  compactMq?.removeEventListener?.('change', handleCompactViewportChange)
   window.removeEventListener('keydown', handleGlobalKeydown)
   document.removeEventListener('visibilitychange', handleVisibilityChange)
   window.removeEventListener('seahorse-quota-updated', handleQuotaUpdatedEvent)
@@ -2712,23 +2868,82 @@ const handleLogout = () => {
 <style scoped>
 .layout-container {
   height: 100vh;
+  height: 100dvh;
   display: flex;
   flex-direction: column;
+  background-color: var(--fwpt-bg-page, #f8fafc);
 }
 
 .layout-header {
-  height: 66px;
-  background: rgba(255, 255, 255, 0.96);
+  height: 64px;
+  background: color-mix(in srgb, var(--fwpt-bg-card, #ffffff) 94%, transparent);
   backdrop-filter: saturate(180%) blur(12px);
-  color: #0f172a;
+  color: var(--fwpt-text-main, #0f172a);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 0 18px;
-  border-bottom: 1px solid #e2e8f0;
+  gap: 10px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--fwpt-border-base, #e2e8f0);
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
-  z-index: 10;
+  z-index: 20;
+}
+
+.header-left-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+  min-width: 0;
+}
+
+.nav-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid var(--fwpt-border-base, #e2e8f0);
+  background: var(--fwpt-bg-subtle, #f8fafc);
+  color: var(--fwpt-text-secondary, #475569);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease, transform 0.16s ease;
+}
+
+.nav-toggle-btn:hover {
+  background: var(--fwpt-brand-seahorse-soft, #f0fdfa);
+  color: var(--fwpt-brand-seahorse, #0d9488);
+  border-color: rgba(13, 148, 136, 0.35);
+}
+
+.nav-toggle-btn.mobile-only {
+  display: none;
+  width: 42px;
+  height: 42px;
+}
+
+.theme-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 1px solid var(--fwpt-border-base, #e2e8f0);
+  background: var(--fwpt-bg-subtle, #f8fafc);
+  color: var(--fwpt-text-secondary, #475569);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease, transform 0.16s ease;
+}
+
+.theme-toggle-btn:hover {
+  background: var(--fwpt-brand-seahorse-soft, #f0fdfa);
+  color: var(--fwpt-brand-seahorse, #0d9488);
+  border-color: rgba(13, 148, 136, 0.38);
+  transform: translateY(-1px);
 }
 
 .brand-box {
@@ -2739,22 +2954,22 @@ const handleLogout = () => {
 }
 
 .brand-logo {
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
-  background: linear-gradient(135deg, #0284c7 0%, #0d9488 55%, #14b8a6 100%);
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: linear-gradient(135deg, #0d9488 0%, #0f766e 55%, #14b8a6 100%);
   color: #ffffff;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.45), 0 8px 16px -6px rgba(13, 148, 136, 0.5);
+  box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.45), 0 8px 16px -6px rgba(13, 148, 136, 0.45);
   transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 
 .brand-logo:hover {
   transform: translateY(-1px) scale(1.03);
-  box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.5), 0 10px 20px -6px rgba(2, 132, 199, 0.55);
+  box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.5), 0 10px 20px -6px rgba(13, 148, 136, 0.55);
 }
 
 .brand-text {
@@ -2769,18 +2984,18 @@ const handleLogout = () => {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 16.5px;
+  font-size: 16px;
   font-weight: 900;
   letter-spacing: -0.01em;
-  color: #0284c7;
+  color: var(--fwpt-brand-seahorse, #0d9488);
   white-space: nowrap;
 }
 
 .brand-title-main {
-  background: linear-gradient(90deg, #0369a1 0%, #0284c7 55%, #0d9488 100%);
+  background: linear-gradient(90deg, #0f766e 0%, #0d9488 58%, #0284c7 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
-  color: #0284c7;
+  color: #0d9488;
 }
 
 .brand-sub {
@@ -3171,59 +3386,90 @@ const handleLogout = () => {
 .main-body {
   flex: 1;
   overflow: hidden;
+  position: relative;
+}
+
+.mobile-nav-backdrop {
+  display: none;
+}
+
+.mobile-aside-header {
+  display: none;
 }
 
 .layout-aside {
-  background-color: #ffffff;
-  border-right: 1px solid #e2e8f0;
+  background-color: var(--fwpt-bg-card, #ffffff);
+  border-right: 1px solid var(--fwpt-border-base, #e2e8f0);
   box-shadow: 1px 0 3px rgba(0, 0, 0, 0.02);
+  display: flex;
+  flex-direction: column;
+  overflow-x: hidden;
+  overflow-y: auto;
+  transition: width 0.22s cubic-bezier(0.22, 1, 0.36, 1), transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.layout-aside.is-collapsed .menu-group-header,
+.layout-aside.is-collapsed .aside-footer-legal {
+  display: none;
+}
+
+.layout-aside.is-collapsed :deep(.el-menu-item),
+.layout-aside.is-collapsed :deep(.el-sub-menu__title) {
+  margin: 4px 8px;
+  padding: 0 !important;
+  justify-content: center;
 }
 
 .el-menu-vertical {
   border-right: none;
-  background-color: #ffffff;
+  background-color: transparent;
   padding: 8px 0;
+  flex: 1;
+}
+
+.el-menu-vertical:not(.el-menu--collapse) {
+  width: 100%;
 }
 
 :deep(.el-menu-item) {
   height: 42px;
   line-height: 42px;
   margin: 2px 10px;
-  border-radius: 8px;
-  color: #475569;
+  border-radius: 9px;
+  color: var(--fwpt-text-secondary, #475569);
   font-weight: 500;
   font-size: 13.5px;
   transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 :deep(.el-menu-item:hover) {
-  background-color: var(--fwpt-neutral-100, #f1f5f9);
-  color: var(--fwpt-brand-seahorse, #0284c7);
+  background-color: var(--fwpt-bg-subtle, #f1f5f9);
+  color: var(--fwpt-brand-seahorse, #0d9488);
   transform: translateX(2px);
 }
 
 :deep(.el-menu-item.is-active) {
-  background: linear-gradient(90deg, #f0f9ff 0%, #e0f2fe 100%);
-  color: var(--fwpt-brand-seahorse, #0284c7);
+  background: var(--fwpt-brand-seahorse-soft, #f0fdfa);
+  color: var(--fwpt-brand-seahorse, #0d9488);
   font-weight: 700;
-  border-left: 3px solid var(--fwpt-brand-seahorse, #0284c7);
-  box-shadow: 0 1px 4px rgba(2, 132, 199, 0.12);
+  border-left: 3px solid var(--fwpt-brand-seahorse, #0d9488);
+  box-shadow: 0 1px 4px rgba(13, 148, 136, 0.12);
 }
 
 :deep(.el-sub-menu__title) {
   height: 42px;
   line-height: 42px;
   margin: 2px 10px;
-  border-radius: 8px;
-  color: var(--fwpt-neutral-600, #475569);
+  border-radius: 9px;
+  color: var(--fwpt-text-secondary, #475569);
   font-weight: 500;
   font-size: 13.5px;
   transition: all 0.2s ease;
 }
 
 :deep(.el-sub-menu__title:hover) {
-  background-color: var(--fwpt-neutral-100, #f1f5f9);
-  color: var(--fwpt-brand-seahorse, #0284c7);
+  background-color: var(--fwpt-bg-subtle, #f1f5f9);
+  color: var(--fwpt-brand-seahorse, #0d9488);
 }
 
 .menu-group-header {
@@ -3237,9 +3483,9 @@ const handleLogout = () => {
   gap: 6px;
   padding: 4px 10px;
   border-radius: 6px;
-  background: #f8fafc;
-  border: 1px solid #f1f5f9;
-  border-left: 3px solid #0284c7;
+  background: var(--fwpt-bg-subtle, #f8fafc);
+  border: 1px solid var(--fwpt-border-subtle, #f1f5f9);
+  border-left: 3px solid var(--fwpt-brand-seahorse, #0d9488);
 }
 
 .group-header-icon {
@@ -3250,19 +3496,133 @@ const handleLogout = () => {
 .group-header-title {
   font-size: 12px;
   font-weight: 700;
-  color: #334155;
+  color: var(--fwpt-text-main, #334155);
   letter-spacing: 0.04em;
 }
 
 .layout-main {
-  background-color: #f8fafc;
+  background-color: var(--fwpt-bg-page, #f8fafc);
   padding: 20px;
+  padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
   overflow-y: auto;
+  overflow-x: hidden;
+  min-width: 0;
 }
 
 :deep(.el-form-item__label) {
   white-space: nowrap !important;
   font-weight: 500;
+}
+
+@media (max-width: 1200px) {
+  .brand-slogan {
+    display: none;
+  }
+  .luxury-plan-badge .plan-badge-sub,
+  .luxury-plan-badge .plan-badge-divider {
+    display: none;
+  }
+  .header-right-actions {
+    gap: 6px;
+  }
+}
+
+@media (max-width: 960px) {
+  .layout-header {
+    height: 58px;
+    padding: 0 12px;
+    gap: 8px;
+  }
+  .nav-toggle-btn.desktop-only {
+    display: none;
+  }
+  .nav-toggle-btn.mobile-only {
+    display: inline-flex;
+  }
+  .brand-sub,
+  .brand-slogan,
+  .luxury-plan-badge,
+  .feedback-trigger-btn {
+    display: none;
+  }
+  .store-badge-content {
+    max-width: 132px;
+  }
+  .current-store-sub-tag {
+    display: none;
+  }
+  .user-name {
+    display: none;
+  }
+  .mobile-nav-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.52);
+    backdrop-filter: blur(2px);
+    z-index: 2000;
+  }
+  .layout-aside {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: 268px !important;
+    max-width: 84vw;
+    z-index: 2001;
+    transform: translateX(-100%);
+    box-shadow: 0 20px 50px rgba(15, 23, 42, 0.28);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  .layout-aside.is-mobile-open {
+    transform: translateX(0);
+  }
+  .mobile-aside-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--fwpt-border-base, #e2e8f0);
+    flex-shrink: 0;
+  }
+  .mobile-aside-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 15px;
+    font-weight: 800;
+    color: var(--fwpt-text-main, #0f172a);
+  }
+  .mobile-aside-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #0d9488, #14b8a6);
+  }
+  .mobile-aside-close {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    border: 1px solid var(--fwpt-border-base, #e2e8f0);
+    background: var(--fwpt-bg-subtle, #f8fafc);
+    color: var(--fwpt-text-secondary, #475569);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+  .layout-main {
+    padding: 14px 12px calc(18px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+@media (max-width: 640px) {
+  .brand-text {
+    display: none;
+  }
+  .store-badge-content {
+    max-width: 112px;
+  }
 }
 </style>
 
@@ -4337,20 +4697,20 @@ const handleLogout = () => {
   white-space: nowrap;
 }
 .pos-quick-pill:hover {
-  background: #ffffff;
-  color: #0284c7;
-  border-color: #bae6fd;
-  box-shadow: 0 1px 4px rgba(2, 132, 199, 0.12);
+  background: var(--fwpt-bg-card, #ffffff);
+  color: var(--fwpt-brand-seahorse, #0d9488);
+  border-color: rgba(13, 148, 136, 0.35);
+  box-shadow: 0 1px 4px rgba(13, 148, 136, 0.12);
 }
 .pos-quick-pill.is-active {
-  background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+  background: linear-gradient(135deg, #0d9488 0%, #0f766e 100%);
   color: #ffffff;
-  box-shadow: 0 2px 6px rgba(2, 132, 199, 0.28);
+  box-shadow: 0 2px 6px rgba(13, 148, 136, 0.28);
 }
 .pos-quick-pill.pill-cashier:not(.is-active) {
-  color: #0284c7;
-  background: #f0f9ff;
-  border-color: #bae6fd;
+  color: #0f766e;
+  background: #f0fdfa;
+  border-color: #99f6e4;
 }
 .cmd-kbd {
   font-size: 10px;
@@ -4474,6 +4834,9 @@ const handleLogout = () => {
   }
 }
 @media (max-width: 1200px) {
+  .brand-slogan {
+    display: none;
+  }
   .luxury-plan-badge .plan-badge-sub,
   .luxury-plan-badge .plan-badge-divider {
     display: none;
@@ -4483,10 +4846,315 @@ const handleLogout = () => {
   }
 }
 @media (max-width: 960px) {
+  .layout-header {
+    height: 58px;
+    padding: 0 12px;
+    gap: 8px;
+  }
+  .nav-toggle-btn.desktop-only {
+    display: none;
+  }
+  .nav-toggle-btn.mobile-only {
+    display: inline-flex;
+  }
+  .brand-sub,
+  .brand-slogan,
+  .luxury-plan-badge,
+  .quota-status-pill,
+  .seahorse-lang-select,
   .pos-quick-pill.pill-rooms,
-  .pos-quick-pill.pill-handover,
+  .pos-quick-pill.pill-cmd,
   .feedback-trigger-btn {
     display: none;
   }
+  .store-badge-content {
+    max-width: 132px;
+  }
+  .current-store-sub-tag {
+    display: none;
+  }
+  .bell-label {
+    display: none;
+  }
+  .service-call-badge-btn {
+    padding: 6px 9px;
+  }
+  .user-name {
+    display: none;
+  }
+  .mobile-nav-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.52);
+    backdrop-filter: blur(2px);
+    z-index: 2000;
+  }
+  .layout-aside {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: 268px !important;
+    max-width: 84vw;
+    z-index: 2001;
+    transform: translateX(-100%);
+    box-shadow: 0 20px 50px rgba(15, 23, 42, 0.28);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  .layout-aside.is-mobile-open {
+    transform: translateX(0);
+  }
+  .mobile-aside-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--fwpt-border-base, #e2e8f0);
+    flex-shrink: 0;
+  }
+  .mobile-aside-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 15px;
+    font-weight: 800;
+    color: var(--fwpt-text-main, #0f172a);
+  }
+  .mobile-aside-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #0d9488, #14b8a6);
+  }
+  .mobile-aside-close {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    border: 1px solid var(--fwpt-border-base, #e2e8f0);
+    background: var(--fwpt-bg-subtle, #f8fafc);
+    color: var(--fwpt-text-secondary, #475569);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+  .layout-main {
+    padding: 14px 12px calc(18px + env(safe-area-inset-bottom, 0px));
+  }
+  .trial-slim-banner {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .tsb-text {
+    white-space: normal;
+  }
+}
+@media (max-width: 768px) {
+  .qm-meters-grid,
+  .packs-grid,
+  .annual-upgrade-grid,
+  .qc-shortcuts-grid,
+  .lc-stats-grid {
+    grid-template-columns: 1fr;
+  }
+  .el-popover.store-switcher-popover {
+    width: calc(100vw - 24px) !important;
+    max-width: 410px;
+  }
+}
+@media (max-width: 640px) {
+  .brand-text {
+    display: none;
+  }
+  .pos-quick-launch-bar {
+    display: none;
+  }
+  .store-badge-content {
+    max-width: 112px;
+  }
+}
+
+/* ==============================================================================
+   深色模式 (html.dark) 布局壳与全局组件配色适配
+   ============================================================================== */
+html.dark .layout-header {
+  background: rgba(17, 25, 39, 0.92);
+  border-bottom-color: var(--fwpt-border-base);
+}
+html.dark .brand-title-main {
+  background: linear-gradient(90deg, #5eead4 0%, #2dd4bf 55%, #38bdf8 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+html.dark .brand-sub {
+  background: #1e293b;
+  border-color: #334155;
+  color: #cbd5e1;
+}
+html.dark .brand-slogan {
+  background: linear-gradient(90deg, rgba(13, 148, 136, 0.22) 0%, rgba(20, 184, 166, 0.16) 60%, rgba(245, 158, 11, 0.14) 100%);
+  border-color: rgba(45, 212, 191, 0.35);
+  box-shadow: none;
+}
+html.dark .slogan-words {
+  color: #99f6e4;
+}
+html.dark .store-selector-badge {
+  background: #172133;
+  border-color: #2c3a4f;
+  color: #f1f5f9;
+}
+html.dark .store-selector-badge:hover,
+html.dark .store-selector-badge.is-dropdown-open {
+  background: #1d2b40;
+  border-color: rgba(45, 212, 191, 0.5);
+}
+html.dark .store-badge-icon-box {
+  background: #0f172a;
+  border-color: #334155;
+}
+html.dark .current-store-text,
+html.dark .user-name,
+html.dark .user-info {
+  color: #f1f5f9;
+}
+html.dark .current-store-sub-tag {
+  background: rgba(20, 184, 166, 0.18);
+  color: #5eead4;
+  border-color: rgba(45, 212, 191, 0.35);
+}
+html.dark .user-info:hover {
+  background: #1e293b;
+}
+html.dark .pos-quick-launch-bar {
+  background: #172133;
+  border-color: #2c3a4f;
+}
+html.dark .pos-quick-pill {
+  color: #cbd5e1;
+}
+html.dark .pos-quick-pill.pill-cashier:not(.is-active) {
+  background: rgba(20, 184, 166, 0.16);
+  border-color: rgba(45, 212, 191, 0.32);
+  color: #5eead4;
+}
+html.dark .cmd-kbd {
+  background: #0f172a;
+  color: #94a3b8;
+}
+html.dark .quota-status-pill,
+html.dark .service-call-badge-btn {
+  background: #172133;
+  border-color: #2c3a4f;
+  color: #cbd5e1;
+}
+html.dark .service-call-badge-btn.has-pending-calls {
+  background: rgba(225, 29, 72, 0.18);
+  border-color: rgba(251, 113, 133, 0.4);
+  color: #fda4af;
+}
+html.dark .aside-footer-legal {
+  background: #0d1522;
+  border-top-color: #233044;
+  color: #64748b;
+}
+html.dark .el-popover.store-switcher-popover {
+  border-color: #2c3a4f !important;
+}
+html.dark .store-popover-panel,
+html.dark .popover-search-box,
+html.dark .store-card-item {
+  background: #111927;
+  color: #f1f5f9;
+}
+html.dark .popover-header,
+html.dark .popover-footer {
+  background: #172133;
+  border-color: #233044;
+}
+html.dark .popover-header-title,
+html.dark .store-name {
+  color: #f1f5f9;
+}
+html.dark .store-card-item:hover {
+  background: #172133;
+  border-color: #2c3a4f;
+}
+html.dark .store-card-item.is-active {
+  background: rgba(20, 184, 166, 0.16);
+  border-color: rgba(45, 212, 191, 0.45);
+}
+html.dark .store-card-item.is-active .store-name {
+  color: #5eead4;
+}
+html.dark .trial-slim-banner {
+  background: linear-gradient(90deg, rgba(245, 158, 11, 0.14) 0%, rgba(234, 88, 12, 0.12) 100%);
+  border-color: rgba(251, 191, 36, 0.35);
+  color: #fde68a;
+}
+html.dark .tsb-text {
+  color: #fde68a;
+}
+html.dark .tsb-text b {
+  color: #fbbf24;
+}
+html.dark .tsb-btn {
+  background: #1e293b;
+  border-color: rgba(251, 191, 36, 0.45);
+  color: #fcd34d;
+}
+html.dark .qc-shortcut-card,
+html.dark .qc-list-item,
+html.dark .qm-top-card,
+html.dark .pack-card,
+html.dark .sc-call-card,
+html.dark .sc-order-card {
+  background: #172133;
+  border-color: #2c3a4f;
+  color: #f1f5f9;
+}
+html.dark .qc-s-name,
+html.dark .qc-item-title,
+html.dark .qm-tenant-name,
+html.dark .pk-name,
+html.dark .scc-room-badge {
+  color: #f1f5f9;
+}
+html.dark .qc-item-icon {
+  background: #0f172a;
+}
+html.dark .pack-card.pack-highlight {
+  background: rgba(20, 184, 166, 0.14);
+  border-color: #2dd4bf;
+}
+html.dark .annual-card {
+  background: rgba(234, 88, 12, 0.12);
+  border-color: rgba(251, 146, 60, 0.35);
+}
+html.dark .ac-name,
+html.dark .ac-perks {
+  color: #fed7aa;
+}
+html.dark .scc-notes {
+  background: rgba(225, 29, 72, 0.14);
+  color: #fecdd3;
+}
+html.dark .scc-order-content {
+  background: rgba(22, 163, 74, 0.14);
+  color: #bbf7d0;
+}
+html.dark .lock-card-box {
+  background: #111927;
+  border-color: rgba(248, 113, 113, 0.45);
+  color: #f1f5f9;
+}
+html.dark .lc-stats-grid {
+  background: rgba(239, 68, 68, 0.12);
+  border-color: rgba(248, 113, 113, 0.3);
+}
+html.dark .lc-s-item .val {
+  color: #f1f5f9;
 }
 </style>

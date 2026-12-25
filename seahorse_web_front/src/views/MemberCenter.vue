@@ -1938,46 +1938,50 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
 }
 
 .header-left {
   display: flex;
   align-items: baseline;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 10px;
 }
 
 .header-title {
   font-size: 16px;
   font-weight: 700;
-  color: #0f172a;
+  color: var(--fwpt-text-main, #0f172a);
 }
 
 .header-slogan {
   font-size: 12px;
-  color: #64748b;
+  color: var(--fwpt-text-muted, #64748b);
   font-style: italic;
 }
 
 .header-right {
   display: flex;
   align-items: center;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 10px;
 }
 
 .member-no-tag {
   font-family: monospace;
   font-weight: 600;
-  color: #0369a1;
+  color: var(--fwpt-brand-seahorse, #0d9488);
 }
 
 .profile-hero-card {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  background: linear-gradient(135deg, #0284c7, #0369a1);
+  background: linear-gradient(135deg, #0d9488, #0f766e);
   color: #fff;
   padding: 16px;
-  border-radius: 8px;
+  border-radius: 10px;
   margin-bottom: 16px;
 }
 
@@ -2251,5 +2255,49 @@ onUnmounted(() => {
   gap: 12px;
   width: 100%;
   justify-content: center;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 768px) {
+  .header-right {
+    width: 100%;
+  }
+  .header-right :deep(.el-input),
+  .header-right :deep(.el-select) {
+    width: 100% !important;
+  }
+  .profile-hero-card {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .hero-right {
+    text-align: left;
+  }
+}
+
+:global(html.dark) .section-box,
+:global(html.dark) .dual-balance-display,
+:global(html.dark) .tc-card,
+:global(html.dark) .pref-card,
+:global(html.dark) .qr-store-badge {
+  background-color: var(--fwpt-bg-subtle);
+  border-color: var(--fwpt-border-base);
+}
+:global(html.dark) .hippocampus-section {
+  background-color: rgba(139, 92, 246, 0.12);
+  border-color: rgba(167, 139, 250, 0.35);
+}
+:global(html.dark) .tc-name,
+:global(html.dark) .pref-value,
+:global(html.dark) .qr-store-name,
+:global(html.dark) .qr-link-title {
+  color: var(--fwpt-text-main);
+}
+:global(html.dark) .pref-key {
+  color: #c4b5fd;
+}
+:global(html.dark) .db-divider {
+  background-color: var(--fwpt-border-base);
 }
 </style>

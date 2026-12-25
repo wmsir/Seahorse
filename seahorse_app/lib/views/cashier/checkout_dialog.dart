@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants/constants.dart';
 import '../../core/constants/member_level_helper.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/utils/app_feedback.dart';
 import '../../core/utils/formatters.dart';
 import '../../models/member_model.dart';
 import '../../providers/cashier_provider.dart';
@@ -57,8 +59,20 @@ class _CheckoutDialogState extends State<CheckoutDialog> {
     }
   }
 
-  void _onMemberChanged(MemberModel member) {
+  void _onMemberChanged(MemberModel? member) {
     final cashier = context.read<CashierProvider>();
+    if (member == null) {
+      cashier.setDiscountRate(1.0);
+      setState(() {
+        _selectedMember = null;
+        _selectedTimesCard = null;
+        if (_selectedMethod == PaymentMethod.memberCard ||
+            _selectedMethod == PaymentMethod.timesCard) {
+          _selectedMethod = PaymentMethod.wechat;
+        }
+      });
+      return;
+    }
     cashier.setDiscountRate(member.discountRate);
     final updatedPayableCents = _toCents(cashier.payableAmount);
     setState(() {
@@ -239,11 +253,9 @@ class _CheckoutDialogState extends State<CheckoutDialog> {
       } else if (paymentType == 'alipay') {
         setState(() => _selectedMethod = PaymentMethod.alipay);
       }
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('已成功扫描${paymentType == "alipay" ? "支付宝" : "微信"}付款码 [${result["barcode"]}]，立即发起结算！'),
-          backgroundColor: AppColors.success,
-        ),
+      AppFeedback.success(
+        context,
+        '已成功扫描${paymentType == "alipay" ? "支付宝" : "微信"}付款码 [${result["barcode"]}]，立即发起结算！',
       );
       _confirmCheckout();
     }
@@ -252,61 +264,71 @@ class _CheckoutDialogState extends State<CheckoutDialog> {
   void _showLevelRulesModal() {
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Row(
-          children: [
-            Icon(Icons.workspace_premium, color: Color(0xFFD97706)),
-            SizedBox(width: 8),
-            Text('👑 会员晋升阶梯规则', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-          ],
-        ),
-        content: SizedBox(
-          width: double.maxFinite,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: MemberLevelHelper.standardRules.map((rule) {
-                final isCurrent = _selectedMember != null && _selectedMember!.points >= rule.threshold;
-                return Container(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: isCurrent ? const Color(0xFFFEF3C7) : const Color(0xFFF8FAFC),
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(
-                      color: isCurrent ? const Color(0xFFFCD34D) : const Color(0xFFE2E8F0),
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            rule.levelName,
-                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
-                          ),
-                          Text(
-                            '门槛: ${rule.threshold}分 · ${rule.discount}',
-                            style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
-                          ),
-                        ],
+      builder: (ctx) {
+        final surface = ctx.appSurface;
+        final isDark = Theme.of(ctx).brightness == Brightness.dark;
+        return AlertDialog(
+          title: const Row(
+            children: [
+              Icon(Icons.workspace_premium, color: Color(0xFFD97706)),
+              SizedBox(width: 8),
+              Flexible(
+                child: Text('会员晋升阶梯规则', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+              ),
+            ],
+          ),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: MemberLevelHelper.standardRules.map((rule) {
+                  final isCurrent = _selectedMember != null && _selectedMember!.points >= rule.threshold;
+                  return Container(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: isCurrent
+                          ? (isDark ? const Color(0xFF451A03).withOpacity(0.5) : const Color(0xFFFEF3C7))
+                          : surface.surfaceMuted,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: isCurrent ? const Color(0xFFF59E0B) : surface.border,
                       ),
-                      if (isCurrent)
-                        const Text('✓ 已达标', style: TextStyle(fontSize: 10, color: Color(0xFF16A34A), fontWeight: FontWeight.bold)),
-                    ],
-                  ),
-                );
-              }).toList(),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                rule.levelName,
+                                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5, color: surface.textPrimary),
+                              ),
+                              Text(
+                                '门槛: ${rule.threshold}分 · ${rule.discount}',
+                                style: TextStyle(fontSize: 11, color: surface.textSecondary),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (isCurrent)
+                          const Text('✓ 已达标', style: TextStyle(fontSize: 10.5, color: AppColors.success, fontWeight: FontWeight.bold)),
+                      ],
+                    ),
+                  );
+                }).toList(),
+              ),
             ),
           ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('好的')),
-        ],
-      ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('好的')),
+          ],
+        );
+      },
     );
   }
 
@@ -314,275 +336,338 @@ class _CheckoutDialogState extends State<CheckoutDialog> {
   Widget build(BuildContext context) {
     final cashier = context.watch<CashierProvider>();
     final members = context.watch<MemberProvider>().members;
+    final surface = context.appSurface;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-      child: Container(
-        width: 380,
-        padding: const EdgeInsets.all(20),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text('💳 移动结账收银', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                  IconButton(
-                    icon: const Icon(Icons.close),
-                    onPressed: _isSubmitting ? null : () => Navigator.pop(context),
-                  ),
-                ],
-              ),
-              const Divider(height: 16),
-
-              // 金额总览卡片
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: AppColors.primary.withOpacity(0.08),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: AppColors.primary.withOpacity(0.2)),
-                ),
-                child: Column(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 400),
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text('消费原价合计：', style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
-                        Text(Formatters.currency(cashier.rawTotalAmount), style: const TextStyle(fontWeight: FontWeight.w600)),
-                      ],
-                    ),
-                    if (cashier.discountAmount > 0) ...[
-                      const SizedBox(height: 4),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text('会员立减 (${(_selectedMember?.discountRate ?? 1.0) * 10}折)：', style: const TextStyle(color: AppColors.error, fontSize: 13)),
-                          Text('-${Formatters.currency(cashier.discountAmount)}', style: const TextStyle(color: AppColors.error, fontWeight: FontWeight.bold)),
-                        ],
-                      ),
-                    ],
-                    const Divider(height: 16),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text('应付结算金额：', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
-                        Text(
-                          Formatters.currency(cashier.payableAmount),
-                          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: AppColors.primary),
-                        ),
-                      ],
+                    Text('移动结账收银', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: surface.textPrimary)),
+                    IconButton(
+                      icon: Icon(Icons.close, color: surface.textSecondary),
+                      onPressed: _isSubmitting ? null : () => Navigator.pop(context),
                     ),
                   ],
                 ),
-              ),
-              const SizedBox(height: 16),
+                const Divider(height: 16),
 
-              // 关联会员选择
-              const Text('消费结算会员：', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-              const SizedBox(height: 6),
-              DropdownButtonFormField<MemberModel>(
-                value: _selectedMember,
-                isExpanded: true,
-                items: members.map((m) {
-                  return DropdownMenuItem(
-                    value: m,
-                    child: Text('${m.name} (${m.levelName} · 余${Formatters.currency(m.balance)})'),
-                  );
-                }).toList(),
-                onChanged: (val) {
-                  if (val != null) _onMemberChanged(val);
-                },
-              ),
-
-              if (_selectedMember != null) ...[
-                const SizedBox(height: 8),
+                // 金额总览卡片
                 Container(
-                  padding: const EdgeInsets.all(10),
+                  padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFFFFBEB),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: const Color(0xFFFED7AA)),
+                    color: AppColors.primary.withOpacity(isDark ? 0.14 : 0.08),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: AppColors.primary.withOpacity(isDark ? 0.35 : 0.2)),
                   ),
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Row(
-                            children: [
-                              const Text('👑', style: TextStyle(fontSize: 13)),
-                              const SizedBox(width: 4),
-                              Text(
-                                '${_selectedMember!.levelName} (当前: ${_selectedMember!.points}分)',
-                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Color(0xFF78350F)),
-                              ),
-                            ],
-                          ),
-                          InkWell(
-                            onTap: _showLevelRulesModal,
-                            child: const Text('规则 >', style: TextStyle(fontSize: 11, color: Color(0xFFD97706), fontWeight: FontWeight.w600)),
+                          Text('消费原价合计：', style: TextStyle(color: surface.textSecondary, fontSize: 13)),
+                          Text(
+                            Formatters.currency(cashier.rawTotalAmount),
+                            style: TextStyle(
+                              fontWeight: FontWeight.w600,
+                              color: surface.textPrimary,
+                              fontFeatures: const [FontFeature.tabularFigures()],
+                            ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 4),
+                      if (cashier.discountAmount > 0) ...[
+                        const SizedBox(height: 4),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text('会员立减 (${(_selectedMember?.discountRate ?? 1.0) * 10}折)：', style: const TextStyle(color: AppColors.error, fontSize: 13)),
+                            Text(
+                              '-${Formatters.currency(cashier.discountAmount)}',
+                              style: const TextStyle(
+                                color: AppColors.error,
+                                fontWeight: FontWeight.bold,
+                                fontFeatures: [FontFeature.tabularFigures()],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                      const Divider(height: 16),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(
-                            '本次消费预计积: +${cashier.payableAmount.toInt()} 分',
-                            style: const TextStyle(fontSize: 11, color: Color(0xFF16A34A), fontWeight: FontWeight.w600),
+                          Flexible(
+                            child: Text('应付结算金额：', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: surface.textPrimary)),
                           ),
-                          if (_selectedMember!.nextLevelName != null)
-                            Text(
-                              '距【${_selectedMember!.nextLevelName}】差 ${_selectedMember!.pointsToNext} 分',
-                              style: const TextStyle(fontSize: 11, color: Color(0xFFEA580C), fontWeight: FontWeight.w600),
-                            )
-                          else
-                            const Text(
-                              '已达黑钻顶峰',
-                              style: TextStyle(fontSize: 11, color: Color(0xFFD97706), fontWeight: FontWeight.bold),
+                          const SizedBox(width: 8),
+                          Text(
+                            Formatters.currency(cashier.payableAmount),
+                            style: const TextStyle(
+                              fontSize: 22,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.primary,
+                              fontFeatures: [FontFeature.tabularFigures()],
                             ),
+                          ),
                         ],
                       ),
-                      if (_selectedMember!.nextLevelName != null &&
-                          (_selectedMember!.points + cashier.payableAmount.toInt()) >=
-                              (_selectedMember!.points + _selectedMember!.pointsToNext)) ...[
-                        const SizedBox(height: 4),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFFEF3C7),
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          child: Text(
-                            '🎉 结算后预计将晋升为【${_selectedMember!.nextLevelName}】！',
-                            style: const TextStyle(fontSize: 10, color: Color(0xFFB45309), fontWeight: FontWeight.bold),
-                          ),
-                        ),
-                      ],
                     ],
                   ),
                 ),
-              ],
-              const SizedBox(height: 16),
+                const SizedBox(height: 16),
 
-              // 扫码盒子直接收款快捷通道
-              Container(
-                width: double.infinity,
-                margin: const EdgeInsets.only(bottom: 12),
-                child: ElevatedButton.icon(
-                  onPressed: (cashier.cartItems.isEmpty || _isSubmitting) ? null : _scanToPay,
-                  icon: const Icon(Icons.qr_code_scanner, color: Colors.white, size: 20),
-                  label: const Text(
-                    '📷 扫码盒子收款 (微信/支付宝付款码)',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                  ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF07C160),
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  ),
+                // 关联会员选择 (支持随时切回散客结账)
+                Text('消费结算会员：', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: surface.textPrimary)),
+                const SizedBox(height: 6),
+                DropdownButtonFormField<MemberModel?>(
+                  value: _selectedMember,
+                  isExpanded: true,
+                  items: [
+                    const DropdownMenuItem<MemberModel?>(
+                      value: null,
+                      child: Text('散客结账 (不绑定会员)'),
+                    ),
+                    ...members.map((m) {
+                      return DropdownMenuItem<MemberModel?>(
+                        value: m,
+                        child: Text(
+                          '${m.name} (${m.levelName} · 余${Formatters.currency(m.balance)})',
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      );
+                    }),
+                  ],
+                  onChanged: _onMemberChanged,
                 ),
-              ),
 
-              // 支付方式选项
-              const Text('或手动选择结算收款渠道：', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-              const SizedBox(height: 8),
-              ...PaymentMethod.values.map((method) {
-                final isSelected = _selectedMethod == method;
-                return InkWell(
-                  onTap: () => setState(() => _selectedMethod = method),
-                  borderRadius: BorderRadius.circular(10),
-                  child: Container(
-                    margin: const EdgeInsets.only(bottom: 8),
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                if (_selectedMember != null) ...[
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: isSelected ? method.color.withOpacity(0.1) : AppColors.background,
-                      borderRadius: BorderRadius.circular(10),
+                      color: isDark ? const Color(0xFF451A03).withOpacity(0.32) : const Color(0xFFFFFBEB),
+                      borderRadius: BorderRadius.circular(8),
                       border: Border.all(
-                        color: isSelected ? method.color : AppColors.border,
-                        width: isSelected ? 1.5 : 1,
+                        color: isDark ? const Color(0xFFF59E0B).withOpacity(0.4) : const Color(0xFFFED7AA),
                       ),
                     ),
-                    child: Row(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Icon(method.icon, color: method.color, size: 20),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            method.label,
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                              color: isSelected ? method.color : AppColors.textPrimary,
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Expanded(
+                              child: Row(
+                                children: [
+                                  const Text('👑', style: TextStyle(fontSize: 13)),
+                                  const SizedBox(width: 4),
+                                  Flexible(
+                                    child: Text(
+                                      '${_selectedMember!.levelName} (当前: ${_selectedMember!.points}分)',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 12,
+                                        color: isDark ? const Color(0xFFFDE68A) : const Color(0xFF78350F),
+                                      ),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            InkWell(
+                              onTap: _showLevelRulesModal,
+                              child: const Padding(
+                                padding: EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                                child: Text('规则 >', style: TextStyle(fontSize: 11.5, color: Color(0xFFD97706), fontWeight: FontWeight.w600)),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              '本次消费预计积: +${cashier.payableAmount.toInt()} 分',
+                              style: const TextStyle(fontSize: 11, color: AppColors.success, fontWeight: FontWeight.w600),
+                            ),
+                            if (_selectedMember!.nextLevelName != null)
+                              Flexible(
+                                child: Text(
+                                  '距【${_selectedMember!.nextLevelName}】差 ${_selectedMember!.pointsToNext} 分',
+                                  style: const TextStyle(fontSize: 11, color: Color(0xFFEA580C), fontWeight: FontWeight.w600),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              )
+                            else
+                              const Text(
+                                '已达黑钻顶峰',
+                                style: TextStyle(fontSize: 11, color: Color(0xFFD97706), fontWeight: FontWeight.bold),
+                              ),
+                          ],
+                        ),
+                        if (_selectedMember!.nextLevelName != null &&
+                            (_selectedMember!.points + cashier.payableAmount.toInt()) >=
+                                (_selectedMember!.points + _selectedMember!.pointsToNext)) ...[
+                          const SizedBox(height: 4),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: isDark ? const Color(0xFF78350F).withOpacity(0.5) : const Color(0xFFFEF3C7),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: Text(
+                              '🎉 结算后预计将晋升为【${_selectedMember!.nextLevelName}】！',
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                color: isDark ? const Color(0xFFFDE68A) : const Color(0xFFB45309),
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
                           ),
-                        ),
-                        if (isSelected)
-                          Icon(Icons.check_circle, color: method.color, size: 18),
+                        ],
                       ],
                     ),
                   ),
-                );
-              }),
+                ],
+                const SizedBox(height: 16),
 
-              // 若选择次卡抵扣，展示可选次卡
-              if (_selectedMethod == PaymentMethod.timesCard) ...[
-                const SizedBox(height: 8),
-                const Text('选择核销次卡：', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textSecondary)),
-                const SizedBox(height: 4),
-                if (_selectedMember != null && _selectedMember!.timesCards.isNotEmpty)
-                  DropdownButtonFormField<TimesCardItem>(
-                    value: _selectedTimesCard,
-                    isExpanded: true,
-                    items: _selectedMember!.timesCards.map((c) {
-                      return DropdownMenuItem(
-                        value: c,
-                        child: Text('${c.templateName} (剩余 ${c.remainingCount} 次)'),
-                      );
-                    }).toList(),
-                    onChanged: (val) {
-                      if (val != null) setState(() => _selectedTimesCard = val);
-                    },
-                  )
-                else
-                  const Text('当前会员暂无可抵扣次卡', style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
-              ],
-
-              const SizedBox(height: 20),
-
-              // 确认收款结账
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: (cashier.cartItems.isEmpty || _isSubmitting) ? null : _confirmCheckout,
-                  style: ElevatedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    backgroundColor: AppColors.primary,
+                // 扫码盒子直接收款快捷通道
+                Container(
+                  width: double.infinity,
+                  margin: const EdgeInsets.only(bottom: 12),
+                  child: ElevatedButton.icon(
+                    onPressed: (cashier.cartItems.isEmpty || _isSubmitting) ? null : _scanToPay,
+                    icon: const Icon(Icons.qr_code_scanner, color: Colors.white, size: 19),
+                    label: const Text(
+                      '扫码盒子收款 (微信/支付宝)',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF07C160),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    ),
                   ),
-                  child: _isSubmitting
-                      ? const Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                            ),
-                            SizedBox(width: 8),
-                            Text('正在提交结算...'),
-                          ],
-                        )
-                      : Text('确认收款结算 (${Formatters.currency(cashier.payableAmount)})'),
                 ),
-              ),
-            ],
+
+                // 支付方式选项
+                Text('或手动选择结算收款渠道：', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: surface.textPrimary)),
+                const SizedBox(height: 8),
+                ...PaymentMethod.values.map((method) {
+                  final isSelected = _selectedMethod == method;
+                  return InkWell(
+                    onTap: () {
+                      AppFeedback.selection();
+                      setState(() => _selectedMethod = method);
+                    },
+                    borderRadius: BorderRadius.circular(10),
+                    child: Container(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                      decoration: BoxDecoration(
+                        color: isSelected ? method.color.withOpacity(isDark ? 0.18 : 0.1) : surface.surfaceMuted,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: isSelected ? method.color : surface.border,
+                          width: isSelected ? 1.5 : 1,
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(method.icon, color: method.color, size: 20),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              method.label,
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                                color: isSelected ? method.color : surface.textPrimary,
+                              ),
+                            ),
+                          ),
+                          if (isSelected)
+                            Icon(Icons.check_circle, color: method.color, size: 18),
+                        ],
+                      ),
+                    ),
+                  );
+                }),
+
+                // 若选择次卡抵扣，展示可选次卡
+                if (_selectedMethod == PaymentMethod.timesCard) ...[
+                  const SizedBox(height: 8),
+                  Text('选择核销次卡：', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: surface.textSecondary)),
+                  const SizedBox(height: 4),
+                  if (_selectedMember != null && _selectedMember!.timesCards.isNotEmpty)
+                    DropdownButtonFormField<TimesCardItem>(
+                      value: _selectedTimesCard,
+                      isExpanded: true,
+                      items: _selectedMember!.timesCards.map((c) {
+                        return DropdownMenuItem(
+                          value: c,
+                          child: Text('${c.templateName} (剩余 ${c.remainingCount} 次)'),
+                        );
+                      }).toList(),
+                      onChanged: (val) {
+                        if (val != null) setState(() => _selectedTimesCard = val);
+                      },
+                    )
+                  else
+                    Text('当前会员暂无可抵扣次卡', style: TextStyle(color: surface.textMuted, fontSize: 12)),
+                ],
+
+                const SizedBox(height: 20),
+
+                // 确认收款结账
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: (cashier.cartItems.isEmpty || _isSubmitting) ? null : _confirmCheckout,
+                    style: ElevatedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      backgroundColor: AppColors.primary,
+                    ),
+                    child: _isSubmitting
+                        ? const Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                              ),
+                              SizedBox(width: 8),
+                              Text('正在提交结算...'),
+                            ],
+                          )
+                        : Text(
+                            '确认收款结算 (${Formatters.currency(cashier.payableAmount)})',
+                            style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()]),
+                          ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

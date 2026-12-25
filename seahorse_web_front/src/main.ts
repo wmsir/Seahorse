@@ -2,12 +2,14 @@ import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import ElementPlus from 'element-plus'
 import 'element-plus/dist/index.css'
+import 'element-plus/theme-chalk/dark/css-vars.css'
 import './styles/design-tokens.css'
 import * as ElementPlusIconsVue from '@element-plus/icons-vue'
 
 import App from './App.vue'
 import router from './router'
 import { initLocale } from './i18n'
+import { initWebTheme } from './utils/themeMode'
 import { initDesktopApiConfig, isDesktopTauriEnv } from './utils/systemConfig'
 import { startFwptTelemetry } from './utils/fwptTelemetry'
 
@@ -24,6 +26,7 @@ const revealDesktopMainWindow = async () => {
 }
 
 const bootstrap = async () => {
+  initWebTheme()
   await initDesktopApiConfig()
   initLocale()
 

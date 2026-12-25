@@ -3498,8 +3498,8 @@ onMounted(async () => {
 /* 矩阵卡片网格 */
 .spaces-grid-container {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+  gap: 14px;
 }
 
 .space-card {
@@ -4156,14 +4156,14 @@ onMounted(async () => {
 }
 
 .catalog-prod-card:hover {
-  border-color: #3b82f6;
-  box-shadow: 0 4px 12px rgba(59, 130, 246, 0.08);
+  border-color: #0d9488;
+  box-shadow: 0 4px 12px rgba(13, 148, 136, 0.14);
   transform: translateY(-2px);
 }
 
 .catalog-prod-card.in-cart {
-  border-color: #2563eb;
-  background: #f0f7ff;
+  border-color: #0d9488;
+  background: #f0fdfa;
 }
 
 .prod-card-top {
@@ -4293,19 +4293,20 @@ onMounted(async () => {
 }
 
 .ctrl-btn {
-  width: 24px;
-  height: 24px;
-  border: 1px solid #cbd5e1;
-  background: #fff;
-  border-radius: 4px;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--fwpt-border-base, #cbd5e1);
+  background: var(--fwpt-bg-card, #fff);
+  border-radius: 6px;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
-  color: #334155;
+  color: var(--fwpt-text-main, #334155);
   transition: all 0.15s ease;
+  touch-action: manipulation;
 }
 
 .ctrl-btn:hover {
@@ -4385,5 +4386,69 @@ onMounted(async () => {
   font-size: 12px;
   color: #64748b;
   text-align: left;
+}
+
+@media (max-width: 960px) {
+  .dialog-footer-actions {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .qr-action-toolbar {
+    grid-template-columns: 1fr;
+  }
+}
+
+:global(html.dark) .space-card,
+:global(html.dark) .catalog-prod-card,
+:global(html.dark) .cart-summary-panel,
+:global(html.dark) .cart-item-row,
+:global(html.dark) .batch-preview-box {
+  background: var(--fwpt-bg-card);
+  border-color: var(--fwpt-border-base);
+}
+:global(html.dark) .space-card.status-occupied {
+  background: linear-gradient(180deg, rgba(20, 184, 166, 0.14) 0%, var(--fwpt-bg-card) 42%);
+  border-top-color: #14b8a6;
+}
+:global(html.dark) .space-card.status-dirty {
+  background: linear-gradient(180deg, rgba(245, 158, 11, 0.14) 0%, var(--fwpt-bg-card) 42%);
+}
+:global(html.dark) .space-card .card-header,
+:global(html.dark) .space-card .card-footer {
+  border-color: var(--fwpt-border-subtle);
+}
+:global(html.dark) .space-code,
+:global(html.dark) .notes-hint,
+:global(html.dark) .preview-chip {
+  background: var(--fwpt-bg-subtle);
+  color: var(--fwpt-text-main);
+}
+:global(html.dark) .space-name {
+  color: var(--fwpt-text-main);
+}
+:global(html.dark) .serving-hint {
+  background: rgba(20, 184, 166, 0.18);
+  color: #5eead4;
+}
+:global(html.dark) .catalog-prod-card.in-cart {
+  background: rgba(20, 184, 166, 0.14);
+  border-color: #2dd4bf;
+}
+:global(html.dark) .cart-panel-header,
+:global(html.dark) .cart-footer-summary {
+  background: var(--fwpt-bg-subtle);
+  border-color: var(--fwpt-border-base);
+}
+:global(html.dark) .prod-name,
+:global(html.dark) .cart-title,
+:global(html.dark) .cart-item-name,
+:global(html.dark) .ctrl-val,
+:global(html.dark) .sum-highlight {
+  color: var(--fwpt-text-main);
+}
+:global(html.dark) .cart-qty-pill {
+  background: rgba(20, 184, 166, 0.22);
+  color: #5eead4;
 }
 </style>

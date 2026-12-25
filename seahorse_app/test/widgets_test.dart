@@ -1,14 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
 import 'package:seahorse_app/core/constants/constants.dart';
 import 'package:seahorse_app/core/theme/app_theme.dart';
 import 'package:seahorse_app/core/theme/theme_controller.dart';
 import 'package:seahorse_app/core/utils/platform_info.dart';
+import 'package:seahorse_app/models/member_model.dart';
 import 'package:seahorse_app/models/order_model.dart';
 import 'package:seahorse_app/models/product_model.dart';
 import 'package:seahorse_app/models/space_model.dart';
 import 'package:seahorse_app/providers/cashier_provider.dart';
+import 'package:seahorse_app/providers/member_provider.dart';
+import 'package:seahorse_app/providers/space_provider.dart';
+import 'package:seahorse_app/providers/store_provider.dart';
+import 'package:seahorse_app/views/cashier/checkout_dialog.dart';
 import 'package:seahorse_app/views/cashier/receipt_dialog.dart';
+import 'package:seahorse_app/views/members/member_recharge_dialog.dart';
 import 'package:seahorse_app/widgets/app_skeleton.dart';
 import 'package:seahorse_app/widgets/metric_card.dart';
 import 'package:seahorse_app/widgets/room_card.dart';
@@ -182,7 +189,67 @@ void main() {
     test('8. PlatformInfoUtils reports unified current version string', () {
       final full = PlatformInfoUtils.getFullVersionString();
       expect(full, contains('v${PlatformInfoUtils.currentVersion}'));
-      expect(PlatformInfoUtils.currentVersion, '1.0.3');
+      expect(PlatformInfoUtils.currentVersion, '1.0.4');
+    });
+
+    testWidgets('9. CheckoutDialog renders cleanly in dark mode on 360dp phone with walk-in option',
+        (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(360, 780);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final cashier = CashierProvider();
+      cashier.addToCart(ProductModel(id: 10, productCode: 'SRV-10', title: '经络推拿', category: '养生', price: 198.0));
+
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider<CashierProvider>.value(value: cashier),
+            ChangeNotifierProvider<MemberProvider>(create: (_) => MemberProvider()),
+            ChangeNotifierProvider<StoreProvider>(create: (_) => StoreProvider()),
+            ChangeNotifierProvider<SpaceProvider>(create: (_) => SpaceProvider()),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.darkTheme,
+            home: const Scaffold(body: CheckoutDialog()),
+          ),
+        ),
+      );
+
+      expect(find.text('移动结账收银'), findsOneWidget);
+      expect(find.text('散客结账 (不绑定会员)'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('10. MemberRechargeDialog updates credit total when selecting preset in dark mode',
+        (WidgetTester tester) async {
+      final member = MemberModel(
+        id: 1,
+        memberNo: 'VIP001',
+        name: '林清雅',
+        phone: '13800138001',
+        levelName: '黄金VIP',
+        balance: 500.0,
+        points: 1200,
+        registerDate: '2026-01-01',
+      );
+
+      await tester.pumpWidget(
+        ChangeNotifierProvider<MemberProvider>(
+          create: (_) => MemberProvider(),
+          child: MaterialApp(
+            theme: AppTheme.darkTheme,
+            home: Scaffold(body: MemberRechargeDialog(member: member)),
+          ),
+        ),
+      );
+
+      expect(find.textContaining('会员卡充值'), findsOneWidget);
+      await tester.tap(find.text('充 2000 送 350'));
+      await tester.pump();
+      expect(find.textContaining('2,350'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
   });
 }

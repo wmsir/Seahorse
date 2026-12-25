@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../../core/constants/constants.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/app_feedback.dart';
 import '../../../core/utils/phone_caller.dart';
 import '../../../models/store_model.dart';
 import '../../../models/dashboard_stats_model.dart';
@@ -158,25 +160,25 @@ class _StoreOverviewTabState extends State<StoreOverviewTab> {
             children: [
               Text(
                 notice.title,
-                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: ctx.appSurface.textPrimary),
               ),
               const SizedBox(height: 8),
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: Colors.red.withOpacity(0.05),
+                  color: Colors.red.withOpacity(0.08),
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.red.withOpacity(0.2)),
+                  border: Border.all(color: Colors.red.withOpacity(0.25)),
                 ),
                 child: Text(
                   notice.summary,
-                  style: const TextStyle(fontSize: 13, color: AppColors.textSecondary, height: 1.4),
+                  style: TextStyle(fontSize: 13, color: ctx.appSurface.textSecondary, height: 1.4),
                 ),
               ),
               const SizedBox(height: 10),
               Text(
                 '发布方：${notice.publisher} · 生效日期：${notice.effectiveDate}',
-                style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+                style: TextStyle(fontSize: 11, color: ctx.appSurface.textMuted),
               ),
             ],
           ),
@@ -289,13 +291,13 @@ class _StoreOverviewTabState extends State<StoreOverviewTab> {
                   Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: Colors.grey[50],
+                      color: ctx.appSurface.surfaceMuted,
                       borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: Colors.grey[200]!),
+                      border: Border.all(color: ctx.appSurface.border),
                     ),
                     child: Text(
                       notice.content.isNotEmpty ? notice.content : '（暂无详细补充条款）',
-                      style: const TextStyle(fontSize: 13, height: 1.6, color: AppColors.textSecondary),
+                      style: TextStyle(fontSize: 13, height: 1.6, color: ctx.appSurface.textSecondary),
                     ),
                   ),
                   const SizedBox(height: 24),
@@ -452,9 +454,7 @@ class _StoreOverviewTabState extends State<StoreOverviewTab> {
                       actionTooltip: '复制地址',
                       onAction: () {
                         Clipboard.setData(ClipboardData(text: address));
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('已复制门店详细地址到剪贴板')),
-                        );
+                        AppFeedback.success(context, '已复制门店详细地址到剪贴板');
                       },
                     ),
                     const SizedBox(height: 12),
@@ -493,13 +493,13 @@ class _StoreOverviewTabState extends State<StoreOverviewTab> {
 
             const SizedBox(height: 16),
 
-            // 2. 今日经营快报 (接入真实数据，废除垃圾数据)
+            // 2. 今日经营快报
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text(
-                  '📈 今日经营简报 (实时动态)',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                Text(
+                  '今日经营简报 (实时动态)',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: context.appSurface.textPrimary),
                 ),
                 if (_loadingStats)
                   const SizedBox(
@@ -645,12 +645,7 @@ class _StoreOverviewTabState extends State<StoreOverviewTab> {
                                 await Future.delayed(const Duration(milliseconds: 350));
                                 await SoundService.speakText('测试订单语音播报：请注意，A01包厢新下单：龙井虾仁、清蒸桂鱼，共两项，请及时备餐出单！');
                                 if (context.mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                      content: Text('🔔 正在播放测试通知铃声与菜品语音报单...'),
-                                      duration: Duration(seconds: 2),
-                                    ),
-                                  );
+                                  AppFeedback.showToast(context, '正在播放测试通知铃声与菜品语音报单...');
                                 }
                               },
                               borderRadius: BorderRadius.circular(6),
@@ -701,6 +696,7 @@ class _StoreOverviewTabState extends State<StoreOverviewTab> {
   }
 
   Widget _buildNoticeCardItem(StoreNoticeModel notice) {
+    final surface = context.appSurface;
     return InkWell(
       onTap: () => NoticeDetailModal.show(context, notice),
       borderRadius: BorderRadius.circular(8),
@@ -708,10 +704,10 @@ class _StoreOverviewTabState extends State<StoreOverviewTab> {
         margin: const EdgeInsets.symmetric(vertical: 5),
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
-          color: notice.isUrgent ? Colors.red.withOpacity(0.04) : Colors.grey[50],
-          borderRadius: BorderRadius.circular(8),
+          color: notice.isUrgent ? Colors.red.withOpacity(0.08) : surface.surfaceMuted,
+          borderRadius: BorderRadius.circular(10),
           border: Border.all(
-            color: notice.isUrgent ? Colors.red.withOpacity(0.3) : Colors.grey[200]!,
+            color: notice.isUrgent ? Colors.red.withOpacity(0.35) : surface.border,
           ),
         ),
         child: Column(
@@ -727,19 +723,19 @@ class _StoreOverviewTabState extends State<StoreOverviewTab> {
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.bold,
-                      color: notice.isUrgent ? Colors.red[800] : AppColors.textPrimary,
+                      color: notice.isUrgent ? AppColors.error : surface.textPrimary,
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
-                const Icon(Icons.chevron_right, size: 16, color: AppColors.textMuted),
+                Icon(Icons.chevron_right, size: 16, color: surface.textMuted),
               ],
             ),
             const SizedBox(height: 4),
             Text(
               notice.summary,
-              style: const TextStyle(fontSize: 12, color: AppColors.textSecondary, height: 1.3),
+              style: TextStyle(fontSize: 12, color: surface.textSecondary, height: 1.3),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
             ),
@@ -747,8 +743,8 @@ class _StoreOverviewTabState extends State<StoreOverviewTab> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('发布方：${notice.publisher}', style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
-                Text(notice.effectiveDate, style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
+                Text('发布方：${notice.publisher}', style: TextStyle(fontSize: 11, color: surface.textMuted)),
+                Text(notice.effectiveDate, style: TextStyle(fontSize: 11, color: surface.textMuted)),
               ],
             ),
           ],
@@ -766,25 +762,25 @@ class _StoreOverviewTabState extends State<StoreOverviewTab> {
     String? actionTooltip,
     VoidCallback? onAction,
   }) {
+    final surface = context.appSurface;
     return Row(
       children: [
-        Icon(icon, size: 16, color: AppColors.textSecondary),
+        Icon(icon, size: 16, color: surface.textSecondary),
         const SizedBox(width: 8),
-        Text('$label：', style: const TextStyle(fontSize: 13, color: AppColors.textSecondary)),
+        Text('$label：', style: TextStyle(fontSize: 13, color: surface.textSecondary)),
         Expanded(
           child: Text(
             value,
-            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: surface.textPrimary),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
         ),
         if (actionIcon != null && onAction != null)
           IconButton(
-            icon: Icon(actionIcon, size: 16, color: AppColors.primary),
+            icon: Icon(actionIcon, size: 18, color: AppColors.primary),
             tooltip: actionTooltip,
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(),
+            visualDensity: VisualDensity.compact,
             onPressed: onAction,
           ),
       ],
@@ -798,12 +794,13 @@ class _StoreOverviewTabState extends State<StoreOverviewTab> {
     Color color,
     String subtitle,
   ) {
+    final surface = context.appSurface;
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: surface.surface,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.border.withOpacity(0.6)),
+        border: Border.all(color: surface.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -811,17 +808,22 @@ class _StoreOverviewTabState extends State<StoreOverviewTab> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(title, style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+              Text(title, style: TextStyle(fontSize: 11, color: surface.textSecondary)),
               Icon(icon, size: 16, color: color),
             ],
           ),
           const SizedBox(height: 6),
           Text(
             value,
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: color),
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+              color: color,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
           ),
           const SizedBox(height: 4),
-          Text(subtitle, style: const TextStyle(fontSize: 10, color: AppColors.textMuted)),
+          Text(subtitle, style: TextStyle(fontSize: 10, color: surface.textMuted)),
         ],
       ),
     );

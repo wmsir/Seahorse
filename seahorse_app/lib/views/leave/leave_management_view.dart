@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants/constants.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/utils/app_feedback.dart';
 import '../../models/leave_model.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/leave_service.dart';
+import '../../widgets/app_skeleton.dart';
 
 class LeaveManagementView extends StatefulWidget {
   final int initialTabIndex;
@@ -105,12 +108,12 @@ class _LeaveManagementViewState extends State<LeaveManagementView> with SingleTi
           // Tab 导航条（仅管理员显示审批 tab）
           if (isMgr)
             Container(
-              color: Colors.white,
+              color: context.appSurface.surface,
               child: TabBar(
                 controller: _tabController,
                 indicatorColor: AppColors.primary,
                 labelColor: AppColors.primary,
-                unselectedLabelColor: AppColors.textSecondary,
+                unselectedLabelColor: context.appSurface.textSecondary,
                 indicatorWeight: 3,
                 tabs: [
                   const Tab(text: '我的请假'),
@@ -143,7 +146,12 @@ class _LeaveManagementViewState extends State<LeaveManagementView> with SingleTi
             child: Stack(
               children: [
                 _isLoading
-                    ? const Center(child: CircularProgressIndicator())
+                    ? ListView.separated(
+                        padding: const EdgeInsets.all(16),
+                        itemCount: 4,
+                        separatorBuilder: (_, __) => const SizedBox(height: 12),
+                        itemBuilder: (_, __) => const AppSkeletonCard(height: 126),
+                      )
                     : (isMgr
                         ? TabBarView(
                             controller: _tabController,
@@ -215,7 +223,12 @@ class _LeaveManagementViewState extends State<LeaveManagementView> with SingleTi
         onPressed: () => _openApplyLeaveDialog(auth),
       ),
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
+          ? ListView.separated(
+              padding: const EdgeInsets.all(16),
+              itemCount: 4,
+              separatorBuilder: (_, __) => const SizedBox(height: 12),
+              itemBuilder: (_, __) => const AppSkeletonCard(height: 126),
+            )
           : (isMgr
               ? TabBarView(
                   controller: _tabController,
@@ -263,6 +276,7 @@ class _LeaveManagementViewState extends State<LeaveManagementView> with SingleTi
   }
 
   Widget _buildAuditTab(List<LeaveApplicationModel> allLeaves, AuthProvider auth) {
+    final surface = context.appSurface;
     final filtered = allLeaves.where((l) {
       if (_auditFilterStatus == 'ALL') return true;
       return l.status.toUpperCase() == _auditFilterStatus;
@@ -270,27 +284,31 @@ class _LeaveManagementViewState extends State<LeaveManagementView> with SingleTi
 
     return Column(
       children: [
-        // 审批状态过滤条
+        // 审批状态过滤条（横向可滚动防窄屏溢出）
         Container(
+          width: double.infinity,
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-          color: Colors.white,
-          child: Row(
-            children: [
-              _buildFilterChip('待审批', 'PENDING'),
-              const SizedBox(width: 8),
-              _buildFilterChip('已通过', 'APPROVED'),
-              const SizedBox(width: 8),
-              _buildFilterChip('已驳回', 'REJECTED'),
-              const SizedBox(width: 8),
-              _buildFilterChip('全部', 'ALL'),
-            ],
+          color: surface.surface,
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                _buildFilterChip('待审批', 'PENDING'),
+                const SizedBox(width: 8),
+                _buildFilterChip('已通过', 'APPROVED'),
+                const SizedBox(width: 8),
+                _buildFilterChip('已驳回', 'REJECTED'),
+                const SizedBox(width: 8),
+                _buildFilterChip('全部', 'ALL'),
+              ],
+            ),
           ),
         ),
-        const Divider(height: 1, thickness: 1, color: Color(0xFFF1F5F9)),
+        Divider(height: 1, thickness: 1, color: surface.border),
         Expanded(
           child: filtered.isEmpty
               ? Center(
-                  child: Text('暂无相关审批记录', style: TextStyle(color: Colors.grey.shade500, fontSize: 14)),
+                  child: Text('暂无相关审批记录', style: TextStyle(color: surface.textMuted, fontSize: 14)),
                 )
               : RefreshIndicator(
                   onRefresh: _loadData,
@@ -309,21 +327,26 @@ class _LeaveManagementViewState extends State<LeaveManagementView> with SingleTi
   }
 
   Widget _buildFilterChip(String label, String value) {
+    final surface = context.appSurface;
     final isSelected = _auditFilterStatus == value;
     return InkWell(
-      onTap: () => setState(() => _auditFilterStatus = value),
-      borderRadius: BorderRadius.circular(16),
+      onTap: () {
+        AppFeedback.selection();
+        setState(() => _auditFilterStatus = value);
+      },
+      borderRadius: BorderRadius.circular(18),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
         decoration: BoxDecoration(
-          color: isSelected ? AppColors.primary : const Color(0xFFF1F5F9),
-          borderRadius: BorderRadius.circular(16),
+          color: isSelected ? AppColors.primary : surface.surfaceMuted,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: isSelected ? AppColors.primary : surface.border),
         ),
         child: Text(
           label,
           style: TextStyle(
-            color: isSelected ? Colors.white : AppColors.textSecondary,
-            fontSize: 12,
+            color: isSelected ? Colors.white : surface.textSecondary,
+            fontSize: 12.5,
             fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
           ),
         ),
@@ -332,6 +355,7 @@ class _LeaveManagementViewState extends State<LeaveManagementView> with SingleTi
   }
 
   Widget _buildLeaveCard(LeaveApplicationModel item, {required bool isMyLeave, required AuthProvider auth}) {
+    final surface = context.appSurface;
     return Card(
       elevation: 1.5,
       margin: const EdgeInsets.only(bottom: 14),
@@ -345,32 +369,42 @@ class _LeaveManagementViewState extends State<LeaveManagementView> with SingleTi
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: AppColors.primary.withOpacity(0.12),
-                        borderRadius: BorderRadius.circular(6),
+                Expanded(
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: AppColors.primary.withOpacity(0.14),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          item.leaveTypeName,
+                          style: const TextStyle(color: AppColors.primary, fontSize: 12, fontWeight: FontWeight.bold),
+                        ),
                       ),
-                      child: Text(
-                        item.leaveTypeName,
-                        style: const TextStyle(color: AppColors.primary, fontSize: 12, fontWeight: FontWeight.bold),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          '${item.totalDays}天 (${item.totalHours}小时)',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
+                            color: surface.textPrimary,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      '${item.totalDays}天 (${item.totalHours}小时)',
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
-                    color: item.statusColor.withOpacity(0.12),
+                    color: item.statusColor.withOpacity(0.14),
                     borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: item.statusColor.withOpacity(0.3)),
+                    border: Border.all(color: item.statusColor.withOpacity(0.32)),
                   ),
                   child: Text(
                     item.statusText,
@@ -385,14 +419,17 @@ class _LeaveManagementViewState extends State<LeaveManagementView> with SingleTi
             if (!isMyLeave) ...[
               Row(
                 children: [
-                  const Icon(Icons.person_outline, size: 16, color: AppColors.textMuted),
+                  Icon(Icons.person_outline, size: 16, color: surface.textMuted),
                   const SizedBox(width: 4),
-                  Text(
-                    '${item.staffName} · ${item.postName}',
-                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF1E293B)),
+                  Flexible(
+                    child: Text(
+                      '${item.staffName} · ${item.postName}',
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: surface.textPrimary),
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                   const SizedBox(width: 8),
-                  Text(item.department, style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
+                  Text(item.department, style: TextStyle(fontSize: 11, color: surface.textMuted)),
                 ],
               ),
               const SizedBox(height: 6),
@@ -401,12 +438,12 @@ class _LeaveManagementViewState extends State<LeaveManagementView> with SingleTi
             // 请假起止时间
             Row(
               children: [
-                const Icon(Icons.access_time, size: 16, color: AppColors.textMuted),
+                Icon(Icons.access_time, size: 16, color: surface.textMuted),
                 const SizedBox(width: 4),
                 Expanded(
                   child: Text(
                     '${item.startTime} 至 ${item.endTime}',
-                    style: const TextStyle(fontSize: 12.5, color: Color(0xFF334155)),
+                    style: TextStyle(fontSize: 12.5, color: surface.textSecondary),
                   ),
                 ),
               ],
@@ -418,12 +455,13 @@ class _LeaveManagementViewState extends State<LeaveManagementView> with SingleTi
               width: double.infinity,
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: const Color(0xFFF8FAFC),
+                color: surface.surfaceMuted,
                 borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: surface.border),
               ),
               child: Text(
                 '事由: ${item.reason}',
-                style: const TextStyle(fontSize: 12.5, color: Color(0xFF475569), height: 1.4),
+                style: TextStyle(fontSize: 12.5, color: surface.textSecondary, height: 1.4),
               ),
             ),
 
@@ -434,7 +472,7 @@ class _LeaveManagementViewState extends State<LeaveManagementView> with SingleTi
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
-                  color: item.statusColor.withOpacity(0.06),
+                  color: item.statusColor.withOpacity(0.1),
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(
@@ -445,7 +483,7 @@ class _LeaveManagementViewState extends State<LeaveManagementView> with SingleTi
             ],
 
             const SizedBox(height: 12),
-            const Divider(height: 1, thickness: 0.8, color: Color(0xFFE2E8F0)),
+            Divider(height: 1, thickness: 0.8, color: surface.border),
             const SizedBox(height: 8),
 
             // 操作栏

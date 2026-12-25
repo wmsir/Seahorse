@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants/constants.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/utils/app_feedback.dart';
 import '../../core/utils/chinese_date_utils.dart';
 import '../../models/attendance_model.dart';
 import '../../providers/auth_provider.dart';
@@ -338,18 +340,14 @@ class _AttendanceCheckInViewState extends State<AttendanceCheckInView> {
         _isSubmitting = false;
       });
       final actionLabel = type == 'CHECK_OUT' ? '下班打卡' : (type == 'FIELD_WORK' ? '外勤打卡' : '上班打卡');
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('🎉 $actionLabel 成功！已记录至考勤流水'),
-          backgroundColor: AppColors.success,
-          duration: const Duration(seconds: 2),
-        ),
-      );
+      AppFeedback.success(context, '$actionLabel 成功！已记录至考勤流水');
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final surface = context.appSurface;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final auth = context.watch<AuthProvider>();
     final isManager = _isManager(auth);
     final isWithin = _isWithinFence;
@@ -439,16 +437,22 @@ class _AttendanceCheckInViewState extends State<AttendanceCheckInView> {
               margin: const EdgeInsets.only(bottom: 12),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
-                color: isRealMode ? const Color(0xFFEFF6FF) : const Color(0xFFFFFBEB),
+                color: isRealMode
+                    ? (isDark ? AppColors.primary.withOpacity(0.16) : const Color(0xFFF0FDFA))
+                    : (isDark ? const Color(0xFF451A03).withOpacity(0.45) : const Color(0xFFFFFBEB)),
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: isRealMode ? const Color(0xFFBFDBFE) : const Color(0xFFFDE68A)),
+                border: Border.all(
+                  color: isRealMode
+                      ? AppColors.primary.withOpacity(isDark ? 0.4 : 0.25)
+                      : (isDark ? const Color(0xFFF59E0B).withOpacity(0.45) : const Color(0xFFFDE68A)),
+                ),
               ),
               child: Row(
                 children: [
                   Icon(
                     isRealMode ? Icons.satellite_alt : Icons.science_outlined,
                     size: 16,
-                    color: isRealMode ? AppColors.info : AppColors.warning,
+                    color: isRealMode ? AppColors.primary : AppColors.warning,
                   ),
                   const SizedBox(width: 8),
                   Expanded(
@@ -459,15 +463,20 @@ class _AttendanceCheckInViewState extends State<AttendanceCheckInView> {
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
-                        color: isRealMode ? const Color(0xFF1D4ED8) : const Color(0xFF92400E),
+                        color: isRealMode
+                            ? (isDark ? const Color(0xFF5EEAD4) : const Color(0xFF0F766E))
+                            : (isDark ? const Color(0xFFFDE68A) : const Color(0xFF92400E)),
                       ),
                     ),
                   ),
                   InkWell(
                     onTap: _showSimulationDialog,
-                    child: Text(
-                      '切换模式',
-                      style: TextStyle(fontSize: 11, color: isRealMode ? AppColors.info : AppColors.warning, fontWeight: FontWeight.bold),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                      child: Text(
+                        '切换模式',
+                        style: TextStyle(fontSize: 11.5, color: isRealMode ? AppColors.primary : AppColors.warning, fontWeight: FontWeight.bold),
+                      ),
                     ),
                   ),
                 ],
@@ -559,39 +568,45 @@ class _AttendanceCheckInViewState extends State<AttendanceCheckInView> {
               ),
             ],
 
-            // 1. 实时时钟看板
+            // 1. 实时时钟看板（等宽数字防止每秒抖动）
             Container(
               width: double.infinity,
               padding: const EdgeInsets.symmetric(vertical: 16),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: surface.surface,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: AppColors.border.withOpacity(0.6)),
+                border: Border.all(color: surface.border),
               ),
               child: Column(
                 children: [
                   Text(
                     timeStr,
-                    style: const TextStyle(fontSize: 34, fontWeight: FontWeight.bold, letterSpacing: 2, color: AppColors.textPrimary),
+                    style: TextStyle(
+                      fontSize: 34,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 2,
+                      color: surface.textPrimary,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
                   ),
                   const SizedBox(height: 4),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Icon(Icons.calendar_today_outlined, size: 13, color: AppColors.textSecondary),
+                      Icon(Icons.calendar_today_outlined, size: 13, color: surface.textSecondary),
                       const SizedBox(width: 4),
-                      Text(dateStr, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                      Text(dateStr, style: TextStyle(fontSize: 12, color: surface.textSecondary)),
                       const SizedBox(width: 6),
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
                         decoration: BoxDecoration(
-                          color: (isRestDay ? Colors.orange : Colors.green).withOpacity(0.12),
+                          color: (isRestDay ? Colors.orange : Colors.green).withOpacity(0.15),
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: Text(
                           dayBadgeText,
                           style: TextStyle(
-                            color: isRestDay ? Colors.orange.shade800 : Colors.green,
+                            color: isRestDay ? Colors.orange.shade400 : AppColors.success,
                             fontSize: 10,
                             fontWeight: FontWeight.bold,
                           ),
@@ -765,18 +780,18 @@ class _AttendanceCheckInViewState extends State<AttendanceCheckInView> {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF8FAFC),
+                          color: surface.surfaceMuted,
                           borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: const Color(0xFFE2E8F0)),
+                          border: Border.all(color: surface.border),
                         ),
-                        child: const Row(
+                        child: Row(
                           children: [
-                            Icon(Icons.shield_outlined, size: 16, color: AppColors.textSecondary),
-                            SizedBox(width: 8),
+                            Icon(Icons.shield_outlined, size: 16, color: surface.textSecondary),
+                            const SizedBox(width: 8),
                             Expanded(
                               child: Text(
                                 '考勤打卡基准点由店长统一维护；收银员仅允许查看本人考勤打卡流水',
-                                style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                                style: TextStyle(fontSize: 11, color: surface.textSecondary),
                               ),
                             ),
                           ],
@@ -846,13 +861,15 @@ class _AttendanceCheckInViewState extends State<AttendanceCheckInView> {
               margin: const EdgeInsets.only(bottom: 14),
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFFEFF6FF), Color(0xFFF8FAFC)],
+                gradient: LinearGradient(
+                  colors: isDark
+                      ? [AppColors.primary.withOpacity(0.16), surface.surface]
+                      : [const Color(0xFFF0FDFA), const Color(0xFFF8FAFC)],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: const Color(0xFFBFDBFE)),
+                border: Border.all(color: AppColors.primary.withOpacity(isDark ? 0.35 : 0.22)),
               ),
               child: Row(
                 children: [
@@ -860,7 +877,7 @@ class _AttendanceCheckInViewState extends State<AttendanceCheckInView> {
                     width: 42,
                     height: 42,
                     decoration: BoxDecoration(
-                      color: AppColors.primary.withOpacity(0.12),
+                      color: AppColors.primary.withOpacity(0.14),
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: const Icon(Icons.beach_access, color: AppColors.primary, size: 22),
@@ -870,14 +887,14 @@ class _AttendanceCheckInViewState extends State<AttendanceCheckInView> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
+                        Text(
                           '员工请假申请与审批流',
-                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Color(0xFF1E293B)),
+                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: surface.textPrimary),
                         ),
                         const SizedBox(height: 2),
                         Text(
                           isManager ? '支持事假/病假/年假/调休在线提交与移动端一键审批' : '支持在线发起请假、撤回编辑与审批时间线跟踪',
-                          style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                          style: TextStyle(fontSize: 11, color: surface.textSecondary),
                         ),
                       ],
                     ),

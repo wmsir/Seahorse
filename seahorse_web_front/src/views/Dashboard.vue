@@ -2458,12 +2458,148 @@ onUnmounted(() => {
   justify-content: space-between;
   align-items: center;
   padding: 8px 12px;
-  background: #f8fafc;
-  border-radius: 6px;
+  background: var(--fwpt-bg-subtle, #f8fafc);
+  border-radius: 8px;
   margin-bottom: 10px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--fwpt-border-base, #e2e8f0);
   gap: 8px;
   flex-wrap: wrap;
 }
 
+.d-hour-min,
+.d-sec,
+.fi-val,
+.rh-val {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 1024px) {
+  .dashboard-clock-banner {
+    padding: 14px 16px;
+    gap: 12px;
+  }
+  .zero-store-inner {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .zero-store-right {
+    width: 100%;
+  }
+  .tenant-referral-promo-strip {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 14px 16px;
+  }
+  .tr-right {
+    width: 100%;
+    justify-content: space-between;
+    flex-wrap: wrap;
+  }
+  .tenant-referral-modal-layout {
+    flex-direction: column;
+  }
+  .trm-left {
+    flex: none;
+    width: 100%;
+  }
+}
+
+@media (max-width: 768px) {
+  .dcb-left {
+    width: 100%;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .dcb-right {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+  .welcome-actions,
+  .zero-store-btn-group {
+    flex-wrap: wrap;
+    width: 100%;
+  }
+  .staff-duty-card,
+  .low-stock-card {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .ls-action {
+    margin-left: 0;
+  }
+}
+
+:global(html.dark) .dashboard-clock-banner,
+:global(html.dark) .guide-step-card,
+:global(html.dark) .staff-duty-card,
+:global(html.dark) .low-stock-card,
+:global(html.dark) .ind-select-card,
+:global(html.dark) .mini-ind-card,
+:global(html.dark) .trm-records-mini,
+:global(html.dark) .trm-rec-item,
+:global(html.dark) .celebrate-sms-tip {
+  background: var(--fwpt-bg-card);
+  border-color: var(--fwpt-border-base);
+}
+:global(html.dark) .solar-line,
+:global(html.dark) .greet-title,
+:global(html.dark) .step-title,
+:global(html.dark) .zero-store-title,
+:global(html.dark) .st-name,
+:global(html.dark) .ls-name,
+:global(html.dark) .ind-name,
+:global(html.dark) .mini-text,
+:global(html.dark) .trm-stitle,
+:global(html.dark) .trm-rec-main .rec-name,
+:global(html.dark) .celebrate-title {
+  color: var(--fwpt-text-main);
+}
+:global(html.dark) .lunar-line,
+:global(html.dark) .greet-sub,
+:global(html.dark) .step-desc,
+:global(html.dark) .zero-store-desc,
+:global(html.dark) .st-row2,
+:global(html.dark) .st-orders,
+:global(html.dark) .ls-stock-row,
+:global(html.dark) .ind-desc,
+:global(html.dark) .celebrate-desc {
+  color: var(--fwpt-text-secondary);
+}
+:global(html.dark) .lunar-tag {
+  background: var(--fwpt-bg-subtle);
+  border-color: var(--fwpt-border-base);
+  color: var(--fwpt-text-secondary);
+}
+:global(html.dark) .solar-week {
+  background: rgba(20, 184, 166, 0.2);
+  color: #5eead4;
+}
+:global(html.dark) .new-tenant-welcome-card {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.14) 0%, #111927 65%, rgba(14, 165, 233, 0.12) 100%);
+  border-color: rgba(52, 211, 153, 0.35);
+}
+:global(html.dark) .welcome-main-title {
+  color: #6ee7b7;
+}
+:global(html.dark) .zero-store-welcome-card {
+  background: linear-gradient(135deg, rgba(13, 148, 136, 0.16) 0%, #111927 100%);
+  border-color: rgba(45, 212, 191, 0.45);
+}
+:global(html.dark) .tenant-referral-promo-strip {
+  background: linear-gradient(135deg, rgba(234, 88, 12, 0.18) 0%, rgba(245, 158, 11, 0.12) 100%);
+  border-color: rgba(251, 146, 60, 0.38);
+}
+:global(html.dark) .tr-gift-icon {
+  background: #1e293b;
+}
+:global(html.dark) .tr-title,
+:global(html.dark) .tr-desc,
+:global(html.dark) .tr-stat-badge {
+  color: #fed7aa;
+}
+:global(html.dark) .tr-stat-badge {
+  background: rgba(15, 23, 42, 0.65);
+  border-color: rgba(251, 146, 60, 0.4);
+}
 </style>

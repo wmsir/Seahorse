@@ -9,14 +9,14 @@
           <el-tag size="small" type="success" effect="dark">就绪</el-tag>
         </div>
         <!-- 扫码框始终保持焦点 (常驻居中) -->
-        <div class="top-scan-input-box" style="display: flex; gap: 8px; align-items: center; margin: 0 12px;">
+        <div class="top-scan-input-box">
           <el-input
             ref="cashierBarcodeScanInputRef"
             id="cashierBarcodeScanInput"
             v-model="barcodeScanInput"
+            class="barcode-scan-input"
             placeholder="🔫 扫码框 (常驻保持焦点 / 回车自动加购商品或付款码扣款)..."
             size="default"
-            style="width: 380px;"
             @keydown.enter="handleBarcodeScanSubmit"
             @blur="handleScannerBlur"
           >
@@ -58,14 +58,14 @@
     </div>
 
     <el-row :gutter="16" class="cashier-main-row">
-      <!-- 左侧：商品网格与快速加购面板 (60% 黄金工作台) -->
-      <el-col :span="13" class="product-grid-col">
+      <!-- 左侧：商品网格与快速加购面板 (桌面 60% / 移动端全宽) -->
+      <el-col :xs="24" :sm="24" :md="13" class="product-grid-col">
         <el-card shadow="hover" class="product-catalog-card">
           <template #header>
             <div class="catalog-header-bar">
               <div class="cat-title-wrap">
                 <span class="cat-title">🛍️ 商品与服务选单</span>
-                <el-radio-group v-model="activeProductCategory" size="small">
+                <el-radio-group v-model="activeProductCategory" size="small" class="cat-tabs-scroll">
                   <el-radio-button label="ALL">全部 ({{ storeCatalogProducts.length }})</el-radio-button>
                   <el-radio-button
                     v-for="tab in industryCategoryTabs"
@@ -81,20 +81,24 @@
                   size="small"
                   clearable
                   prefix-icon="Search"
-                  style="width: 170px;"
+                  class="cat-search-input"
                 />
               </div>
             </div>
           </template>
 
-          <!-- 商品项目网格列表 (大卡片直观触控) -->
+          <!-- 商品项目网格列表 (大卡片直观触控 + 已购数量角标) -->
           <div class="product-cards-grid">
             <div
               v-for="prod in filteredCatalogProducts"
               :key="prod.code"
               class="product-cell-card"
+              :class="{ 'is-in-cart': getProductCartQty(prod) > 0 }"
               @click="addProductCardToOrder(prod)"
             >
+              <span v-if="getProductCartQty(prod) > 0" class="cell-cart-badge">
+                ×{{ getProductCartQty(prod) }}
+              </span>
               <div class="cell-icon">{{ prod.icon || '🛍️' }}</div>
               <div class="cell-info">
                 <div class="cell-name" :title="prod.name">{{ prod.name }}</div>
@@ -112,8 +116,8 @@
         </el-card>
       </el-col>
 
-      <!-- 右侧：当前单据购物车与组合结算收银 (40%) -->
-      <el-col :span="11" class="cart-settle-col">
+      <!-- 右侧：当前单据购物车与组合结算收银 (桌面 40% / 移动端全宽) -->
+      <el-col :xs="24" :sm="24" :md="11" class="cart-settle-col" id="cashierCartPane">
         <el-card shadow="hover" class="order-pane">
           <template #header>
             <div class="card-header">
@@ -798,6 +802,17 @@
         </div>
       </div>
     </el-drawer>
+
+    <!-- 移动端/平板快捷跳转至购物车结账浮钮 (<= 992px 显示) -->
+    <button
+      v-if="totalCartItemCount > 0"
+      type="button"
+      class="mobile-cart-jump-btn"
+      @click="scrollToCartPane"
+    >
+      <span>🧾 结算单据</span>
+      <span>({{ totalCartItemCount }})</span>
+    </button>
   </div>
 </template>
 
@@ -941,6 +956,30 @@ const filteredCatalogProducts = computed(() => {
     const matchKw = !kw || item.name.toLowerCase().includes(kw) || item.code.toLowerCase().includes(kw)
     return matchCat && matchKw
   })
+})
+
+// 获取商品在当前单据中的已购数量（用于在选单卡片显示角标）
+const getProductCartQty = (prod: any): number => {
+  const items = order.value?.items
+  if (!Array.isArray(items) || items.length === 0) return 0
+  let total = 0
+  for (const it of items) {
+    if (it.code === prod.code || it.name === prod.name) {
+      total += Number(it.qty || 1)
+    }
+  }
+  return total
+}
+
+const scrollToCartPane = () => {
+  const el = document.getElementById('cashierCartPane')
+  el?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+
+const totalCartItemCount = computed(() => {
+  const items = order.value?.items
+  if (!Array.isArray(items)) return 0
+  return items.reduce((sum: number, it: any) => sum + Number(it.qty || 1), 0)
 })
 
 // 点击商品卡片加入购物车/当前单据
@@ -3678,21 +3717,54 @@ onUnmounted(() => {
   padding: 4px;
 }
 .product-cell-card {
+  position: relative;
   display: flex;
   flex-direction: column;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
-  border-radius: 8px;
+  background: var(--fwpt-bg-subtle, #f8fafc);
+  border: 1px solid var(--fwpt-border-base, #e2e8f0);
+  border-radius: 10px;
   padding: 10px 12px;
   cursor: pointer;
   transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   user-select: none;
 }
 .product-cell-card:hover {
-  background: #ffffff;
-  border-color: #3b82f6;
-  box-shadow: 0 4px 12px rgba(59, 130, 246, 0.15);
+  background: var(--fwpt-bg-card, #ffffff);
+  border-color: var(--fwpt-brand-seahorse, #0d9488);
+  box-shadow: 0 4px 12px rgba(13, 148, 136, 0.16);
   transform: translateY(-2px);
+}
+.product-cell-card.is-in-cart {
+  border-color: var(--fwpt-brand-seahorse, #0d9488);
+  background: var(--fwpt-brand-seahorse-soft, #f0fdfa);
+}
+.cell-cart-badge {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  background: var(--fwpt-brand-seahorse, #0d9488);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 2px 6px rgba(13, 148, 136, 0.28);
+}
+.top-scan-input-box {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex: 1;
+  min-width: 200px;
+  margin: 0 10px;
+}
+.barcode-scan-input {
+  flex: 1;
+  max-width: 400px;
+}
+.cat-search-input {
+  width: 180px;
 }
 .cell-icon {
   font-size: 24px;
@@ -3854,4 +3926,136 @@ onUnmounted(() => {
   gap: 8px;
 }
 
+.mobile-cart-jump-btn {
+  display: none;
+}
+
+@media (max-width: 1120px) {
+  .scanbox-status-bar {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .bar-left,
+  .bar-right {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+  .top-scan-input-box {
+    margin: 0;
+    width: 100%;
+  }
+  .barcode-scan-input {
+    max-width: none;
+  }
+}
+
+@media (max-width: 992px) {
+  .cashier-main-row {
+    min-height: auto;
+  }
+  .product-grid-col {
+    margin-bottom: 14px;
+  }
+  .product-cards-grid {
+    max-height: none;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  }
+  .cat-title-wrap {
+    flex-wrap: wrap;
+    width: 100%;
+  }
+  .cat-search-wrap,
+  .cat-search-input {
+    width: 100%;
+  }
+  .card-header {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .receipt-dialog-body-grid {
+    grid-template-columns: 1fr;
+  }
+  .mobile-cart-jump-btn {
+    position: fixed;
+    right: 16px;
+    bottom: max(18px, env(safe-area-inset-bottom, 0px));
+    z-index: 95;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 16px;
+    border-radius: 999px;
+    border: none;
+    background: linear-gradient(135deg, #0d9488 0%, #0f766e 100%);
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 700;
+    box-shadow: 0 8px 20px rgba(13, 148, 136, 0.35);
+    cursor: pointer;
+  }
+}
+
+@media (max-width: 640px) {
+  .channels-mini-grid {
+    grid-template-columns: 1fr;
+  }
+  .amount-summary-strip {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+  .sub-amount-notes {
+    text-align: left;
+  }
+  .items-table-header,
+  .items-table-row {
+    grid-template-columns: minmax(90px, 1fr) 56px 64px 62px 28px;
+    font-size: 12px;
+  }
+}
+
+:global(html.dark) .scanbox-status-bar,
+:global(html.dark) .quick-pay-mini-bar,
+:global(html.dark) .held-order-card,
+:global(html.dark) .channel-row,
+:global(html.dark) .summary-check-bar,
+:global(html.dark) .order-items-pane {
+  background: var(--fwpt-bg-card);
+  border-color: var(--fwpt-border-base);
+}
+:global(html.dark) .items-header,
+:global(html.dark) .items-table-header,
+:global(html.dark) .customer-row,
+:global(html.dark) .payer-row {
+  background: var(--fwpt-bg-subtle);
+  border-color: var(--fwpt-border-base);
+  color: var(--fwpt-text-main);
+}
+:global(html.dark) .items-table-row {
+  border-bottom-color: var(--fwpt-border-subtle);
+}
+:global(html.dark) .items-table-row:hover {
+  background: var(--fwpt-bg-subtle);
+}
+:global(html.dark) .cat-title,
+:global(html.dark) .cell-name,
+:global(html.dark) .items-title,
+:global(html.dark) .held-space,
+:global(html.dark) .td-cell.td-sub {
+  color: var(--fwpt-text-main);
+}
+:global(html.dark) .cell-price {
+  color: #2dd4bf;
+}
+:global(html.dark) .amount-summary-strip {
+  background: rgba(13, 148, 136, 0.16);
+  border-color: rgba(45, 212, 191, 0.35);
+}
+:global(html.dark) .due-text,
+:global(html.dark) .due-val-big {
+  color: #5eead4;
+}
+:global(html.dark) .payer-label {
+  color: #5eead4;
+}
 </style>

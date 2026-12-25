@@ -139,12 +139,13 @@
                   v-model="loginForm.username"
                   placeholder="请输入通行证账号 / 常用邮箱 / 手机号码"
                   prefix-icon="User"
+                  autocomplete="username"
                   clearable
                 />
               </el-form-item>
               <el-form-item style="margin-bottom: 8px;">
                 <div style="display: flex; justify-content: space-between; align-items: center; width: 100%; margin-bottom: 4px;">
-                  <span style="font-size: 13px; color: #475569; font-weight: 500;">账户密码</span>
+                  <span class="pwd-label">账户密码</span>
                   <el-button
                     link
                     type="primary"
@@ -159,6 +160,7 @@
                   type="password"
                   placeholder="请输入您的账户登录密码"
                   prefix-icon="Lock"
+                  autocomplete="current-password"
                   show-password
                   @keyup.enter="handleLogin"
                 />
@@ -2276,8 +2278,14 @@ const quickLogin = async (uname: string) => {
 
 .reg-type-pill.active {
   background: #ffffff;
-  color: #0284c7;
+  color: #0d9488;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+.pwd-label {
+  font-size: 13px;
+  color: var(--fwpt-text-secondary, #475569);
+  font-weight: 500;
 }
 
 .input-sub-tip {
@@ -2289,9 +2297,9 @@ const quickLogin = async (uname: string) => {
 }
 
 .input-sub-tip code {
-  color: #0284c7;
+  color: #0d9488;
   font-weight: 600;
-  background: #e0f2fe;
+  background: #ccfbf1;
   padding: 1px 5px;
   border-radius: 4px;
 }
@@ -2308,18 +2316,18 @@ const quickLogin = async (uname: string) => {
 }
 
 .trial-perk-box {
-  background: #f0f9ff;
-  border: 1px solid #bae6fd;
+  background: #f0fdfa;
+  border: 1px solid #99f6e4;
   border-radius: 8px;
   padding: 10px 14px;
   font-size: 12.5px;
-  color: #0369a1;
+  color: #0f766e;
   margin-bottom: 16px;
   line-height: 1.5;
 }
 
 .reg-action-btn {
-  background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%) !important;
+  background: linear-gradient(135deg, #0d9488 0%, #0f766e 100%) !important;
   border: none !important;
   color: #fff !important;
   font-weight: 700;
@@ -2328,7 +2336,7 @@ const quickLogin = async (uname: string) => {
 }
 
 .reg-action-btn:hover {
-  background: linear-gradient(135deg, #0369a1 0%, #075985 100%) !important;
+  background: linear-gradient(135deg, #0f766e 0%, #115e59 100%) !important;
 }
 
 .terms-footer {
@@ -2340,7 +2348,7 @@ const quickLogin = async (uname: string) => {
 
 .terms-footer a,
 .terms-footer .terms-link-btn {
-  color: #0284c7;
+  color: #0d9488;
   text-decoration: none;
   background: none;
   border: none;
@@ -2360,9 +2368,9 @@ const quickLogin = async (uname: string) => {
   gap: 5px;
   font-size: 12px;
   font-weight: 600;
-  color: #0284c7;
-  background: #f0f9ff;
-  border: 1px solid #bae6fd;
+  color: #0f766e;
+  background: #f0fdfa;
+  border: 1px solid #99f6e4;
   border-radius: 9999px;
   padding: 4px 12px;
   cursor: pointer;
@@ -2370,8 +2378,81 @@ const quickLogin = async (uname: string) => {
 }
 
 .desktop-server-pill:hover {
-  background: #e0f2fe;
-  border-color: #7dd3fc;
-  color: #0369a1;
+  background: #ccfbf1;
+  border-color: #5eead4;
+  color: #115e59;
+}
+
+@media (max-width: 960px) {
+  .login-container {
+    padding: max(20px, env(safe-area-inset-top, 0px)) 14px max(24px, env(safe-area-inset-bottom, 0px));
+    min-height: 100dvh;
+  }
+  .marketing-showcase-panel {
+    display: none !important;
+  }
+  .login-layout-wrapper {
+    justify-content: center;
+    width: 100%;
+  }
+  .login-card {
+    width: 100% !important;
+    max-width: 440px;
+    padding: 24px 18px !important;
+  }
+}
+
+:global(html.dark) .login-container {
+  background-color: #0b1220;
+  background-image:
+    radial-gradient(960px 540px at 8% -8%, rgba(20, 184, 166, 0.14), transparent 62%),
+    radial-gradient(780px 480px at 94% 2%, rgba(56, 189, 248, 0.12), transparent 58%);
+}
+:global(html.dark) .login-card,
+:global(html.dark) .marketing-showcase-panel,
+:global(html.dark) .feature-card,
+:global(html.dark) .store-select-card {
+  background: var(--fwpt-bg-card);
+  border-color: var(--fwpt-border-base);
+  color: var(--fwpt-text-main);
+}
+:global(html.dark) .brand-hero-title,
+:global(html.dark) .title,
+:global(html.dark) .f-title,
+:global(html.dark) .s-name {
+  color: var(--fwpt-text-main);
+}
+:global(html.dark) .subtitle,
+:global(html.dark) .f-desc,
+:global(html.dark) .title-sub,
+:global(html.dark) .s-addr-row,
+:global(html.dark) .quick-title {
+  color: var(--fwpt-text-secondary);
+}
+:global(html.dark) .reg-type-selector,
+:global(html.dark) .quick-roles,
+:global(html.dark) .promo-ticker-bar,
+:global(html.dark) .industry-eco-bar {
+  background: var(--fwpt-bg-subtle);
+  border-color: var(--fwpt-border-base);
+}
+:global(html.dark) .reg-type-pill.active {
+  background: #1e293b;
+  color: #2dd4bf;
+}
+:global(html.dark) .trial-perk-box {
+  background: rgba(20, 184, 166, 0.14);
+  border-color: rgba(45, 212, 191, 0.35);
+  color: #99f6e4;
+}
+:global(html.dark) .account-quick-notice {
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(52, 211, 153, 0.35);
+  color: #a7f3d0;
+}
+:global(html.dark) .desktop-server-pill {
+  background: rgba(20, 184, 166, 0.16);
+  border-color: rgba(45, 212, 191, 0.38);
+  color: #5eead4;
 }
 </style>

@@ -904,22 +904,23 @@ onUnmounted(() => {
   max-width: 520px;
   margin: 0 auto;
   min-height: 100vh;
-  background-color: #f8fafc;
+  min-height: 100dvh;
+  background-color: var(--fwpt-bg-page, #f8fafc);
   display: flex;
   flex-direction: column;
-  padding-bottom: 90px;
+  padding-bottom: calc(108px + env(safe-area-inset-bottom, 0px));
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  color: #1e293b;
+  color: var(--fwpt-text-main, #1e293b);
 }
 
 /* 顶部顶栏 */
 .mobile-header {
-  background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+  background: linear-gradient(135deg, #0f172a 0%, #134e4a 100%);
   color: #ffffff;
-  padding: 16px 16px 14px 16px;
-  border-bottom-left-radius: 16px;
-  border-bottom-right-radius: 16px;
-  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.15);
+  padding: max(16px, env(safe-area-inset-top, 0px)) 16px 14px 16px;
+  border-bottom-left-radius: 18px;
+  border-bottom-right-radius: 18px;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.18);
 }
 
 .store-badge-row {
@@ -1159,6 +1160,7 @@ onUnmounted(() => {
   color: #475569;
   font-size: 13px;
   font-weight: 500;
+  min-height: 36px;
   padding: 6px 14px;
   border-radius: 18px;
   cursor: pointer;
@@ -1167,9 +1169,9 @@ onUnmounted(() => {
 }
 
 .cat-tab-btn.active {
-  background: #0f172a;
+  background: #0d9488;
   color: #ffffff;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .cat-badge {
@@ -1204,8 +1206,8 @@ onUnmounted(() => {
 }
 
 .product-card.has-selected {
-  border-color: #38bdf8;
-  background: #f0f9ff;
+  border-color: #0d9488;
+  background: #f0fdfa;
 }
 
 .prod-cover-box {
@@ -1285,7 +1287,7 @@ onUnmounted(() => {
   font-weight: 600;
 }
 
-/* 步进器按钮组 */
+/* 步进器按钮组 (增大热区至 44px 触控标准，杜绝手机端误触) */
 .stepper-ctrl {
   display: flex;
   align-items: center;
@@ -1293,17 +1295,25 @@ onUnmounted(() => {
 }
 
 .step-btn {
-  width: 28px;
-  height: 28px;
+  position: relative;
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
   border: none;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 700;
-  transition: all 0.15s;
+  transition: transform 0.15s ease, background-color 0.15s ease;
+  touch-action: manipulation;
+}
+
+.step-btn::after {
+  content: '';
+  position: absolute;
+  inset: -5px;
 }
 
 .step-btn.minus {
@@ -1312,33 +1322,34 @@ onUnmounted(() => {
 }
 
 .step-btn.plus {
-  background: #0f172a;
+  background: #0d9488;
   color: #ffffff;
 }
 
 .step-btn:active {
-  transform: scale(0.9);
+  transform: scale(0.92);
 }
 
 .step-num {
   font-size: 14px;
   font-weight: 700;
-  min-width: 18px;
+  min-width: 20px;
   text-align: center;
-  color: #0f172a;
+  color: var(--fwpt-text-main, #0f172a);
+  font-variant-numeric: tabular-nums;
 }
 
-/* 底部悬浮购物车栏 */
+/* 底部悬浮购物车栏 (适配 iPhone / 鸿蒙底部手势安全区) */
 .bottom-cart-bar {
   position: fixed;
-  bottom: 12px;
+  bottom: max(12px, env(safe-area-inset-bottom, 0px));
   left: 50%;
   transform: translateX(-50%);
   width: calc(100% - 24px);
   max-width: 496px;
-  height: 60px;
+  height: 62px;
   background: #0f172a;
-  border-radius: 30px;
+  border-radius: 31px;
   box-shadow: 0 8px 24px rgba(15, 23, 42, 0.35);
   display: flex;
   justify-content: space-between;
@@ -1364,7 +1375,7 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 2px solid #38bdf8;
+  border: 2px solid #2dd4bf;
 }
 
 .cart-emoji {
@@ -1381,6 +1392,7 @@ onUnmounted(() => {
   font-weight: 800;
   padding: 1px 6px;
   border-radius: 10px;
+  font-variant-numeric: tabular-nums;
 }
 
 .cart-price-info {
@@ -1393,6 +1405,7 @@ onUnmounted(() => {
   font-weight: 800;
   display: flex;
   align-items: baseline;
+  font-variant-numeric: tabular-nums;
 }
 
 .curr-sign {
@@ -1409,13 +1422,14 @@ onUnmounted(() => {
 }
 
 .checkout-submit-btn {
-  background: linear-gradient(135deg, #38bdf8 0%, #0284c7 100%);
+  background: linear-gradient(135deg, #14b8a6 0%, #0d9488 100%);
   color: #ffffff;
   border: none;
   font-size: 14px;
   font-weight: 700;
+  min-height: 42px;
   padding: 10px 20px;
-  border-radius: 20px;
+  border-radius: 21px;
   cursor: pointer;
   transition: all 0.2s;
 }
@@ -1766,7 +1780,69 @@ onUnmounted(() => {
 }
 
 .ordered-drawer-footer {
-  border-top: 1px solid #e2e8f0;
+  border-top: 1px solid var(--fwpt-border-base, #e2e8f0);
   padding-top: 12px;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.amount,
+.d-item-price,
+.drawer-total-price,
+.oic-subtotal,
+.ordered-amount {
+  font-variant-numeric: tabular-nums;
+}
+
+:global(html.dark) .sticky-nav-bar,
+:global(html.dark) .member-id-card,
+:global(html.dark) .member-input-body,
+:global(html.dark) .product-card,
+:global(html.dark) .drawer-item-row,
+:global(html.dark) .ordered-drawer-summary-card,
+:global(html.dark) .ordered-item-card,
+:global(html.dark) .s-summary-box {
+  background: var(--fwpt-bg-card);
+  border-color: var(--fwpt-border-base);
+}
+:global(html.dark) .product-card.has-selected {
+  background: rgba(20, 184, 166, 0.14);
+  border-color: #2dd4bf;
+}
+:global(html.dark) .prod-cover-box,
+:global(html.dark) .cat-tab-btn,
+:global(html.dark) .m-asset-row {
+  background: var(--fwpt-bg-subtle);
+  color: var(--fwpt-text-secondary);
+}
+:global(html.dark) .cat-tab-btn.active {
+  background: #14b8a6;
+  color: #042f2e;
+}
+:global(html.dark) .prod-name,
+:global(html.dark) .d-item-name,
+:global(html.dark) .oic-name,
+:global(html.dark) .ods-title,
+:global(html.dark) .s-title,
+:global(html.dark) .m-phone {
+  color: var(--fwpt-text-main);
+}
+:global(html.dark) .step-btn.minus {
+  background: #334155;
+  color: #e2e8f0;
+}
+:global(html.dark) .member-card-header {
+  background: rgba(245, 158, 11, 0.14);
+}
+:global(html.dark) .card-prompt,
+:global(html.dark) .expand-arrow {
+  color: #fcd34d;
+}
+:global(html.dark) .room-ordered-banner {
+  background: linear-gradient(135deg, rgba(20, 184, 166, 0.18) 0%, rgba(14, 165, 233, 0.16) 100%);
+  border-color: rgba(45, 212, 191, 0.35);
+}
+:global(html.dark) .ordered-banner-title,
+:global(html.dark) .ordered-action-link {
+  color: #99f6e4;
 }
 </style>
