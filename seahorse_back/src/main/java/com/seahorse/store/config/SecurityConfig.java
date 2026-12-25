@@ -1,10 +1,14 @@
 package com.seahorse.store.config;
 
 import com.seahorse.store.context.JwtAuthFilter;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -18,7 +22,10 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import org.springframework.web.filter.CorsFilter;
+import org.springframework.web.filter.OncePerRequestFilter;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 
@@ -134,9 +141,42 @@ public class SecurityConfig {
                 .anyRequest().authenticated()
             )
             .headers(headers -> headers.frameOptions(frame -> frame.sameOrigin()))
+            .addFilterAfter(trustedSameOriginCorsEchoFilter(corsConfigurationSource()), CorsFilter.class)
             .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
+    }
+
+    /**
+     * 启用 forward-headers-strategy=native 后，https://fwpt.cn 同源 POST 请求会被 Spring CorsFilter
+     * 识别为同源请求而省略 Access-Control-Allow-Origin；此处仅对白名单内且尚未写入 ACAO 的同源请求补齐
+     * 响应头，非白名单跨域来源仍由前置 CorsFilter 直接以 403 拦截。
+     */
+    private OncePerRequestFilter trustedSameOriginCorsEchoFilter(CorsConfigurationSource corsSource) {
+        return new OncePerRequestFilter() {
+            @Override
+            protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
+                    throws ServletException, IOException {
+                String origin = request.getHeader(HttpHeaders.ORIGIN);
+                if (origin != null && !origin.isBlank() && response.getHeader(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN) == null) {
+                    CorsConfiguration config = corsSource.getCorsConfiguration(request);
+                    if (config != null) {
+                        String allowed = config.checkOrigin(origin);
+                        if (allowed != null) {
+                            response.setHeader(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, allowed);
+                            if (Boolean.TRUE.equals(config.getAllowCredentials())) {
+                                response.setHeader(HttpHeaders.ACCESS_CONTROL_ALLOW_CREDENTIALS, "true");
+                            }
+                            if (config.getExposedHeaders() != null && !config.getExposedHeaders().isEmpty()) {
+                                response.setHeader(HttpHeaders.ACCESS_CONTROL_EXPOSE_HEADERS,
+                                        String.join(", ", config.getExposedHeaders()));
+                            }
+                        }
+                    }
+                }
+                filterChain.doFilter(request, response);
+            }
+        };
     }
 
     @Bean
