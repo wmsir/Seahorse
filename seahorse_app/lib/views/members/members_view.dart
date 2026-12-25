@@ -394,18 +394,28 @@ class _MembersViewState extends State<MembersView> {
                       itemBuilder: (_, __) => const AppSkeletonCard(height: 156),
                     )
                   : visibleMembers.isEmpty
-                      ? EmptyState(
-                          title: '未找到匹配会员记录',
-                          subtitle: hasFilter ? '可重置筛选条件查看全部会员，或新建会员建档' : '可点击下方按钮快速新建首位门店会员',
-                          icon: Icons.people_outline,
-                          actionLabel: hasFilter ? '重置筛选' : '新增会员建档',
-                          onAction: hasFilter
-                              ? () {
-                                  _searchCtrl.clear();
-                                  setState(() => _selectedTier = 'ALL');
-                                  memberProv.loadMembers();
-                                }
-                              : _openCreateMemberDialog,
+                      ? RefreshIndicator(
+                          onRefresh: () => memberProv.loadMembers(query: _searchCtrl.text.trim()),
+                          color: AppColors.primary,
+                          child: ListView(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            padding: const EdgeInsets.symmetric(vertical: 48),
+                            children: [
+                              EmptyState(
+                                title: '未找到匹配会员记录',
+                                subtitle: hasFilter ? '可重置筛选条件查看全部会员，或新建会员建档' : '可点击下方按钮快速新建首位门店会员',
+                                icon: Icons.people_outline,
+                                actionLabel: hasFilter ? '重置筛选' : '新增会员建档',
+                                onAction: hasFilter
+                                    ? () {
+                                        _searchCtrl.clear();
+                                        setState(() => _selectedTier = 'ALL');
+                                        memberProv.loadMembers();
+                                      }
+                                    : _openCreateMemberDialog,
+                              ),
+                            ],
+                          ),
                         )
                       : RefreshIndicator(
                           onRefresh: () => memberProv.loadMembers(query: _searchCtrl.text.trim()),

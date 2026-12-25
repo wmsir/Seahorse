@@ -1,4 +1,4 @@
-<view class="container">
+<view class="container page-safe-bottom">
   <!-- 品牌顶部横幅 -->
   <view class="hero-banner">
     <view class="brand-badge">🌊 海马智慧门店</view>
@@ -7,8 +7,8 @@
   </view>
 
   <!-- 网络异常重试提示 -->
-  <view class="card" wx:if="{{ loadError }}" style="display: flex; justify-content: space-between; align-items: center; background: #fef2f2; border: 1rpx solid #fecaca;">
-    <text style="font-size: 24rpx; color: #b91c1c;">{{ loadError }}</text>
+  <view class="card error-banner" wx:if="{{ loadError }}">
+    <text class="error-banner-text">{{ loadError }}</text>
     <button size="mini" type="warn" bindtap="handleRetryLoad">重试</button>
   </view>
 
@@ -26,14 +26,16 @@
   <view class="card">
     <view class="section-header">
       <text class="sec-title">🏪 当前在场服务工位/桌台看板</text>
-      <text class="sec-refresh" bindtap="loadSpaces">刷新</text>
+      <text class="sec-refresh" bindtap="handleRefreshSpaces">刷新</text>
     </view>
 
-    <view class="space-list">
+    <view wx:if="{{ loading && spaces.length === 0 }}" class="empty-hint">正在加载门店工位状态...</view>
+    <view wx:elif="{{ spaces.length === 0 }}" class="empty-hint">当前门店暂无可展示工位，请下拉刷新重试</view>
+    <view wx:else class="space-list">
       <block wx:for="{{ spaces }}" wx:key="id">
-        <view class="space-item {{ item.status === 'OCCUPIED' ? 'item-occupied' : 'item-idle' }}" bindtap="handleSelectSpace" data-item="{{ item }}">
+        <view class="space-item {{ item.statusClass }}" bindtap="handleSelectSpace" data-item="{{ item }}">
           <view class="item-name">{{ item.spaceName }}</view>
-          <view class="item-status">{{ item.status === 'OCCUPIED' ? '服务履约中' : '空闲可扫码' }}</view>
+          <view class="item-status">{{ item.statusLabel }}</view>
         </view>
       </block>
     </view>
@@ -45,7 +47,9 @@
       <text class="sec-title">✨ 招牌特色服务与项目</text>
     </view>
 
-    <view class="product-list">
+    <view wx:if="{{ loading && hotProducts.length === 0 }}" class="empty-hint">正在加载门店服务与商品...</view>
+    <view wx:elif="{{ hotProducts.length === 0 }}" class="empty-hint">暂无在售项目</view>
+    <view wx:else class="product-list">
       <block wx:for="{{ hotProducts }}" wx:key="id">
         <view class="product-row">
           <view class="p-info">

@@ -135,9 +135,30 @@ img, video {
   .el-card__body {
     padding: 12px 14px !important;
   }
+
+  .page-hero-header,
+  .filter-bar,
+  .toolbar-row,
+  .action-bar,
+  .search-bar,
+  .header-right-actions {
+    flex-wrap: wrap !important;
+    gap: 10px !important;
+  }
+
+  .el-input,
+  .el-select,
+  .el-date-editor {
+    max-width: 100% !important;
+  }
+
+  .el-table__body-wrapper {
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+  }
 }
 
-/* 深色模式语义卡片、表格与输入框协同护眼 */
+/* 深色模式全站次级视图、卡片、表格、弹窗与表单组件统一护眼覆盖 */
 html.dark .el-card {
   background-color: var(--fwpt-bg-surface);
   border-color: var(--fwpt-border-color);
@@ -150,10 +171,54 @@ html.dark .el-card__header {
 
 html.dark .el-dialog,
 html.dark .el-drawer,
-html.dark .el-popover.el-popper {
+html.dark .el-message-box,
+html.dark .el-popover.el-popper,
+html.dark .el-select-dropdown,
+html.dark .el-dropdown-menu {
   background-color: var(--fwpt-bg-surface);
   border-color: var(--fwpt-border-color);
   color: var(--fwpt-text-main);
+}
+
+html.dark .el-dialog__title,
+html.dark .el-drawer__header,
+html.dark .el-message-box__title,
+html.dark .el-message-box__message,
+html.dark .el-form-item__label,
+html.dark .el-tabs__item {
+  color: var(--fwpt-text-main);
+}
+
+html.dark .el-tabs__item.is-active {
+  color: var(--fwpt-brand-seahorse);
+}
+
+html.dark .el-tabs--border-card {
+  background-color: var(--fwpt-bg-surface);
+  border-color: var(--fwpt-border-color);
+}
+
+html.dark .el-tabs--border-card > .el-tabs__header {
+  background-color: var(--fwpt-bg-surface-subtle);
+  border-bottom-color: var(--fwpt-border-color);
+}
+
+html.dark .el-tabs--border-card > .el-tabs__header .el-tabs__item.is-active {
+  background-color: var(--fwpt-bg-surface);
+  border-right-color: var(--fwpt-border-color);
+  border-left-color: var(--fwpt-border-color);
+}
+
+html.dark .el-descriptions__body,
+html.dark .el-descriptions__cell {
+  background-color: var(--fwpt-bg-surface) !important;
+  color: var(--fwpt-text-main) !important;
+  border-color: var(--fwpt-border-color) !important;
+}
+
+html.dark .el-descriptions__label.el-descriptions__cell.is-bordered-label {
+  background-color: var(--fwpt-bg-surface-subtle) !important;
+  color: var(--fwpt-text-secondary) !important;
 }
 
 html.dark .el-table {
@@ -164,6 +229,80 @@ html.dark .el-table {
   --el-table-border-color: var(--fwpt-border-subtle);
   --el-table-text-color: var(--fwpt-text-main);
   --el-table-header-text-color: var(--fwpt-text-secondary);
+}
+
+html.dark .el-table th.el-table__cell {
+  background-color: var(--fwpt-bg-surface-subtle) !important;
+  color: var(--fwpt-text-secondary) !important;
+}
+
+html.dark .el-table--striped .el-table__body tr.el-table__row--striped td.el-table__cell {
+  background-color: rgba(30, 41, 59, 0.55);
+}
+
+html.dark .el-pagination button,
+html.dark .el-pager li {
+  background-color: var(--fwpt-bg-surface);
+  color: var(--fwpt-text-secondary);
+}
+
+html.dark .el-pager li.is-active {
+  color: var(--fwpt-brand-seahorse);
+}
+
+html.dark [class*="-container"],
+html.dark [class*="-page"] {
+  color: var(--fwpt-text-main);
+}
+
+html.dark .vendor-permissions-container,
+html.dark .vendor-feedback-container,
+html.dark .vendor-tenants-container,
+html.dark .vendor-billings-container,
+html.dark .vendor-campaigns-container,
+html.dark .vendor-activity-container,
+html.dark .vendor-plans-container,
+html.dark .vendor-presets-container,
+html.dark .vendor-notif-container,
+html.dark .card-template-page,
+html.dark .staff-management-container,
+html.dark .member-center-container,
+html.dark .product-management-container,
+html.dark .marketing-center-container,
+html.dark .micro-mall-container,
+html.dark .chain-management-container,
+html.dark .store-ledger-container,
+html.dark .inventory-management-container,
+html.dark .report-analytics-container,
+html.dark .store-regulations-container,
+html.dark .sms-records-container,
+html.dark .system-settings-container,
+html.dark .user-profile-container,
+html.dark .session-board-container,
+html.dark .industry-config-container,
+html.dark .member-portal-container,
+html.dark .member-detail-container,
+html.dark .platform-dashboard-container,
+html.dark .appointment-management-container,
+html.dark .room-management-container {
+  background-color: var(--fwpt-bg-page) !important;
+}
+
+html.dark .page-hero-header {
+  background: linear-gradient(135deg, var(--fwpt-bg-surface) 0%, var(--fwpt-bg-surface-subtle) 100%) !important;
+  border-color: var(--fwpt-border-color) !important;
+}
+
+html.dark .page-hero-header .hero-title,
+html.dark .stat-card .stat-num,
+html.dark .kpi-card .kpi-val {
+  color: var(--fwpt-text-main) !important;
+}
+
+html.dark .page-hero-header .hero-subtitle,
+html.dark .stat-card .stat-title,
+html.dark .stat-card .stat-tip {
+  color: var(--fwpt-text-secondary) !important;
 }
 
 html.dark .el-menu {

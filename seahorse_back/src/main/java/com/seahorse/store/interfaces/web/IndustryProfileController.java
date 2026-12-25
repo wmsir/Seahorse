@@ -228,6 +228,7 @@ public class IndustryProfileController {
     @Operation(summary = "门店初次使用或管理员修改行业细分分类配置")
     @PostMapping("/store-category")
     public ApiResponse<Store> updateStoreCategory(@RequestBody UpdateStoreCategoryCommand cmd) {
+        TenantContext.assertTenantAdmin();
         Store store = resolveCurrentStore();
 
         if (cmd.getCategoryId() != null) {
@@ -275,8 +276,9 @@ public class IndustryProfileController {
     @Operation(summary = "一键切换门店行业模态 (餐饮 / 美业 / 汽修 / 零售)")
     @PostMapping("/switch")
     public ApiResponse<Store> switchIndustry(@RequestBody SwitchIndustryCommand req) {
+        TenantContext.assertTenantAdmin();
         if (req == null || req.getIndustry() == null) {
-            throw new ServiceException("行业模态类型不能为空");
+            throw new ServiceException(400, "行业模态类型不能为空");
         }
         Store store = resolveCurrentStore();
 

@@ -248,7 +248,7 @@ class _MainNavigationViewState extends State<MainNavigationView> with WidgetsBin
     if (isPlatformSuperAdmin && _delegatedStore == null) {
       return PlatformAdminView(
         onLogout: () async {
-          context.read<StoreProvider>().exitDelegation();
+          StoreProvider.resetAllSessionState(context);
           await context.read<AuthProvider>().logout();
           if (context.mounted) {
             Navigator.of(context).pushAndRemoveUntil(
@@ -259,15 +259,18 @@ class _MainNavigationViewState extends State<MainNavigationView> with WidgetsBin
         },
         onEnterStore: (storeData) async {
           final targetStoreId = storeData['storeId']?.toString() ?? 'S001';
+          final targetTenantId = storeData['tenantId']?.toString() ?? 'T001';
           final targetStoreName = storeData['storeName']?.toString() ?? '门店';
           final targetAddress = storeData['address']?.toString() ?? '';
           final targetPhone = storeData['phone']?.toString() ?? '';
           final targetIndustry = storeData['industry']?.toString() ?? 'BEAUTY';
           final targetManager = storeData['managerName']?.toString() ?? '店长';
 
-          await context.read<StoreProvider>().delegateStore(
+          final storeProv = context.read<StoreProvider>();
+          await storeProv.delegateStore(
             StoreModel(
               storeId: targetStoreId,
+              tenantId: targetTenantId,
               storeName: targetStoreName,
               address: targetAddress,
               phone: targetPhone,
@@ -277,6 +280,10 @@ class _MainNavigationViewState extends State<MainNavigationView> with WidgetsBin
               managerName: targetManager,
             ),
           );
+          if (!mounted) return;
+          context.read<CashierProvider>().clearCart();
+          context.read<SpaceProvider>().clearFilters();
+          storeProv.reloadAllProviders(context);
 
           setState(() {
             _delegatedStore = storeData;

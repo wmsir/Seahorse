@@ -90,13 +90,26 @@ public class TenantContext {
         }
     }
 
-    public static void assertTenantAdmin() {
+    public static boolean isTenantAdmin() {
         if (isPlatformAdmin()) {
-            return;
+            return true;
         }
         String role = getRole();
-        if (role == null || !TENANT_ADMIN_ROLES.contains(role.trim().toUpperCase())) {
+        return role != null && TENANT_ADMIN_ROLES.contains(role.trim().toUpperCase());
+    }
+
+    public static void assertTenantAdmin() {
+        if (!isTenantAdmin()) {
             throw new ServiceException(403, "权限不足，仅限商户管理员或店长执行该操作");
+        }
+    }
+
+    public static void assertStaffOperator() {
+        if (!isAuthenticated()) {
+            throw new ServiceException(401, "请先登录门店员工账号");
+        }
+        if ("CUSTOMER_MEMBER".equalsIgnoreCase(getRole())) {
+            throw new ServiceException(403, "会员账号无权操作门店内部业务接口");
         }
     }
 

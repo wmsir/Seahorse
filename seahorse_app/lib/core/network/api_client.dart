@@ -18,35 +18,75 @@ class ApiClient {
   String baseUrl = defaultServerUrl;
   bool _isHandlingUnauthorized = false;
 
-  static String resolveFriendlyError(DioException e) {
-    final data = e.response?.data;
-    if (data is Map && data['message'] != null && data['message'].toString().trim().isNotEmpty) {
-      return data['message'].toString().trim();
+  static bool isSuccess(Response? response) {
+    if (response == null) return false;
+    final status = response.statusCode ?? 0;
+    if (status < 200 || status >= 300) return false;
+    final data = response.data;
+    if (data is Map && data['code'] != null) {
+      final code = data['code'];
+      return code == 200 || code == '200';
     }
-    final status = e.response?.statusCode;
-    if (status == 401) return '登录状态已过期，请重新登录';
-    if (status == 403) return '当前账号无权执行该操作';
-    if (status == 404) return '请求的业务数据或服务接口不存在';
-    if (status == 408) return '服务响应超时，请稍后重试';
-    if (status == 429) return '操作过于频繁，请稍后再试';
-    if (status != null && status >= 500) return '服务暂时繁忙或不可用，请稍后重试';
+    return true;
+  }
 
-    switch (e.type) {
-      case DioExceptionType.connectionTimeout:
-      case DioExceptionType.sendTimeout:
-      case DioExceptionType.receiveTimeout:
-        return '网络连接超时，请检查网络状况后重试';
-      case DioExceptionType.connectionError:
-        return '无法连接至服务器，请检查网络连接或服务地址配置';
-      case DioExceptionType.badCertificate:
-        return '安全证书校验失败，请检查网络环境';
-      case DioExceptionType.cancel:
-        return '请求已取消';
-      case DioExceptionType.badResponse:
-        return '服务响应异常，请稍后重试';
-      default:
-        return '网络连接异常，请稍后重试';
+  static String extractErrorMessage(Response? response, {String fallback = '操作失败，请稍后重试'}) {
+    final data = response?.data;
+    if (data is Map && data['message'] != null) {
+      final msg = data['message'].toString().trim();
+      if (msg.isNotEmpty) return msg;
     }
+    return fallback;
+  }
+
+  static String resolveFriendlyError(Object error) {
+    if (error is DioException) {
+      final data = error.response?.data;
+      if (data is Map && data['message'] != null && data['message'].toString().trim().isNotEmpty) {
+        return data['message'].toString().trim();
+      }
+      final status = error.response?.statusCode;
+      if (status == 401) return '登录状态已过期，请重新登录';
+      if (status == 403) return '当前账号无权执行该操作';
+      if (status == 404) return '请求的业务数据或服务接口不存在';
+      if (status == 408) return '服务响应超时，请稍后重试';
+      if (status == 409) return '数据状态冲突或已被其他终端更新，请刷新后重试';
+      if (status == 429) return '操作过于频繁，请稍后再试';
+      if (status != null && status >= 500) return '服务暂时繁忙或不可用，请稍后重试';
+
+      switch (error.type) {
+        case DioExceptionType.connectionTimeout:
+        case DioExceptionType.sendTimeout:
+        case DioExceptionType.receiveTimeout:
+          return '网络连接超时，请检查网络状况后重试';
+        case DioExceptionType.connectionError:
+          return '无法连接至服务器，请检查网络连接或服务地址配置';
+        case DioExceptionType.badCertificate:
+          return '安全证书校验失败，请检查网络环境';
+        case DioExceptionType.cancel:
+          return '请求已取消';
+        case DioExceptionType.badResponse:
+          return '服务响应异常，请稍后重试';
+        default:
+          return '网络连接异常，请稍后重试';
+      }
+    }
+    final raw = error.toString().replaceFirst(RegExp(r'^Exception:\s*'), '').trim();
+    return raw.isNotEmpty ? raw : '操作失败，请稍后重试';
+  }
+
+  static bool _shouldTriggerUnauthorized(RequestOptions options) {
+    final path = options.path.toLowerCase();
+    if (path.contains('/auth/login') ||
+        path.contains('/auth/send-reset-code') ||
+        path.contains('/auth/reset-password') ||
+        path.contains('/auth/member-login') ||
+        path.contains('/auth/member-send-code') ||
+        path.contains('/auth/register-merchant')) {
+      return false;
+    }
+    final authHeader = options.headers['Authorization']?.toString() ?? '';
+    return authHeader.startsWith('Bearer ') && authHeader.length > 7;
   }
 
   void _triggerUnauthorizedOnce(String message) {
@@ -74,6 +114,7 @@ class ApiClient {
     dio = Dio(BaseOptions(
       baseUrl: baseUrl,
       connectTimeout: const Duration(seconds: 12),
+      sendTimeout: const Duration(seconds: 12),
       receiveTimeout: const Duration(seconds: 12),
       headers: {
         'Content-Type': 'application/json',
@@ -84,13 +125,18 @@ class ApiClient {
     dio.interceptors.add(InterceptorsWrapper(
       onRequest: (options, handler) {
         final token = LocalStorage.getString('seahorse_token');
-        if (token != null && token.isNotEmpty) {
+        final hasToken = token != null && token.isNotEmpty;
+        if (hasToken) {
           options.headers['Authorization'] = 'Bearer $token';
         }
         final storeId = LocalStorage.getString('seahorse_store_id');
-        options.headers['X-Store-Id'] = (storeId != null && storeId.isNotEmpty) ? storeId : 'S001';
+        if (storeId != null && storeId.isNotEmpty) {
+          options.headers['X-Store-Id'] = storeId;
+        }
         final tenantId = LocalStorage.getString('seahorse_tenant_id');
-        options.headers['X-Tenant-Id'] = (tenantId != null && tenantId.isNotEmpty) ? tenantId : 'T001';
+        if (tenantId != null && tenantId.isNotEmpty) {
+          options.headers['X-Tenant-Id'] = tenantId;
+        }
 
         // 真实移动终端设备与系统标识注入 (HTTP 请求头必须严格使用 ASCII 字符，避免 FormatException)
         final String platformName = Platform.isAndroid ? 'Android' : (Platform.isIOS ? 'iOS' : 'MobileApp');
@@ -103,7 +149,7 @@ class ApiClient {
       },
       onResponse: (response, handler) {
         final data = response.data;
-        if (data is Map && data['code'] == 401) {
+        if (data is Map && data['code'] == 401 && _shouldTriggerUnauthorized(response.requestOptions)) {
           final msg = data['message']?.toString().trim();
           _triggerUnauthorizedOnce((msg != null && msg.isNotEmpty) ? msg : '登录状态已过期，请重新登录');
         }
@@ -111,7 +157,7 @@ class ApiClient {
       },
       onError: (DioException e, handler) {
         final friendlyMessage = resolveFriendlyError(e);
-        if (e.response?.statusCode == 401) {
+        if (e.response?.statusCode == 401 && _shouldTriggerUnauthorized(e.requestOptions)) {
           _triggerUnauthorizedOnce(friendlyMessage);
         }
         final wrapped = e.copyWith(message: friendlyMessage);

@@ -808,6 +808,7 @@
 </template>
 
 <script setup lang="ts">
+import { getPublicWebOrigin } from '../utils/systemConfig'
 import { onMounted, onUnmounted, ref, computed, reactive } from 'vue'
 import { useRouter } from 'vue-router'
 import QRCode from 'qrcode'
@@ -878,7 +879,7 @@ const memberQrDialogVisible = ref(false)
 const memberQrCodeDataUrl = ref('')
 const currentStoreName = computed(() => storeConfig.storeName || '当前门店')
 const memberRegisterLink = computed(() => {
-  const origin = window.location.origin
+  const origin = getPublicWebOrigin()
   const sId = encodeURIComponent(storeConfig.currentStoreId || 'S001')
   const sName = encodeURIComponent(storeConfig.storeName || '')
   const ind = encodeURIComponent(storeConfig.industry || '')

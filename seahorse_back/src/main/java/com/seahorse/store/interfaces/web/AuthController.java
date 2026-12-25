@@ -56,12 +56,24 @@ public class AuthController {
     private final com.seahorse.store.context.JwtAuthFilter jwtAuthFilter;
     private final com.seahorse.store.application.service.AuditLogAppService auditLogAppService;
     private final jakarta.servlet.http.HttpServletRequest request;
-
-    @org.springframework.beans.factory.annotation.Value("${spring.profiles.active:dev}")
-    private String activeProfile;
+    private final org.springframework.core.env.Environment environment;
 
     @org.springframework.beans.factory.annotation.Value("${seahorse.oneid.login-url:https://fwpt.cn/api/v1/auth/login}")
     private String oneIdLoginUrl;
+
+    private boolean isProdProfile() {
+        return environment != null && environment.acceptsProfiles(org.springframework.core.env.Profiles.of("prod"));
+    }
+
+    private void pruneExpiredOtpEntries() {
+        java.time.Instant now = java.time.Instant.now();
+        if (resetCodeCache.size() > 500) {
+            resetCodeCache.entrySet().removeIf(e -> now.isAfter(e.getValue().expireAt));
+        }
+        if (memberOtpCache.size() > 500) {
+            memberOtpCache.entrySet().removeIf(e -> now.isAfter(e.getValue().expireAt));
+        }
+    }
 
     private static final java.security.SecureRandom RESET_RANDOM = new java.security.SecureRandom();
     private final java.util.concurrent.ConcurrentHashMap<Long, ResetCodeEntry> resetCodeCache = new java.util.concurrent.ConcurrentHashMap<>();
@@ -116,6 +128,7 @@ public class AuthController {
     @Operation(summary = "忘记密码-发送找回密码验证码 (公开接口)")
     @PostMapping("/send-reset-code")
     public ApiResponse<Map<String, Object>> sendResetCode(@RequestBody SendResetCodeRequest req) {
+        pruneExpiredOtpEntries();
         Employee emp = resolveEmployeeByAccount(req != null ? req.getAccount() : null);
         String code = String.format("%06d", RESET_RANDOM.nextInt(1_000_000));
         resetCodeCache.put(emp.getId(), new ResetCodeEntry(code, java.time.Instant.now().plusSeconds(300)));
@@ -129,7 +142,7 @@ public class AuthController {
         data.put("account", emp.getUsername());
         data.put("maskedPhone", maskedPhone);
         data.put("expireSeconds", 300);
-        if (!"prod".equalsIgnoreCase(activeProfile)) {
+        if (!isProdProfile()) {
             data.put("devCode", code);
             data.put("code", code);
         }
@@ -213,9 +226,16 @@ public class AuthController {
         return ApiResponse.success(platformConfigAppService.getActivePlanConfigs());
     }
 
-    @Operation(summary = "商户自主入驻注册 (自选SaaS套餐、多店模态与双轨储值策略)")
+    @Operation(summary = "商户自主入驻注册 (公开注册统一以免费体验版开通，正式付费版需经平台审核开通)")
     @PostMapping("/register-merchant")
     public ApiResponse<Tenant> registerMerchant(@RequestBody MerchantRegisterCommand cmd) {
+        if (cmd == null) {
+            throw new ServiceException(400, "商户注册参数不能为空");
+        }
+        // 严禁未认证公开请求自选 FLAGSHIP/ENTERPRISE 等高阶付费版绕过计费，仅平台开发商开通可指定正式付费套餐
+        if (!TenantContext.isPlatformAdmin()) {
+            cmd.setPlan(com.seahorse.store.domain.iam.enums.SubscriptionPlan.TRIAL);
+        }
         Tenant tenant = merchantRegisterAppService.registerMerchant(cmd);
         return ApiResponse.success("商户入驻注册成功", tenant);
     }
@@ -223,6 +243,13 @@ public class AuthController {
     @Operation(summary = "员工/管理员登录")
     @PostMapping("/login")
     public ApiResponse<LoginResponseVO> login(@RequestBody LoginRequest req) {
+        if (req == null || req.getUsername() == null || req.getUsername().trim().isEmpty()) {
+            throw new ServiceException(400, "请输入登录账号或手机号");
+        }
+        if (req.getPassword() == null || req.getPassword().isEmpty()) {
+            throw new ServiceException(400, "请输入登录密码");
+        }
+        req.setUsername(req.getUsername().trim());
         String clientIp = getClientIp(request);
         String clientDevice = getClientDevice(request, req.getClientDevice(), req.getClientPlatform(), req.getDeviceModel());
 
@@ -446,6 +473,7 @@ public class AuthController {
         if ("DISABLED".equalsIgnoreCase(member.getStatus())) {
             throw new ServiceException(403, "该会员档案已被冻结");
         }
+        pruneExpiredOtpEntries();
         String code = String.format("%06d", RESET_RANDOM.nextInt(1_000_000));
         memberOtpCache.put(phone, new ResetCodeEntry(code, java.time.Instant.now().plusSeconds(300)));
 
@@ -455,7 +483,7 @@ public class AuthController {
         Map<String, Object> data = new HashMap<>();
         data.put("maskedPhone", maskedPhone);
         data.put("expireSeconds", 300);
-        if (!"prod".equalsIgnoreCase(activeProfile)) {
+        if (!isProdProfile()) {
             data.put("devCode", code);
         }
         return ApiResponse.success("登录验证码已发送，5分钟内有效", data);

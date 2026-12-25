@@ -46,7 +46,7 @@
         :data="paginatedStaffList"
         style="width: 100%; margin-top: 16px;"
         v-loading="loading"
-        :header-cell-style="{ background: '#f8fafc', color: '#475569', fontWeight: '600' }"
+        :header-cell-style="{ background: 'var(--fwpt-bg-surface-subtle)', color: 'var(--fwpt-text-secondary)', fontWeight: '600' }"
       >
         <el-table-column label="员工头像" width="120" align="center">
           <template #default="{ row }">
@@ -253,7 +253,7 @@
             <el-table
               :data="filteredAttendanceList"
               style="width: 100%; margin-top: 16px;"
-              :header-cell-style="{ background: '#f8fafc', color: '#475569', fontWeight: '600' }"
+              :header-cell-style="{ background: 'var(--fwpt-bg-surface-subtle)', color: 'var(--fwpt-text-secondary)', fontWeight: '600' }"
             >
               <el-table-column label="打卡员工" min-width="160">
                 <template #default="{ row }">
@@ -378,7 +378,7 @@
             <el-table
               :data="filteredLeaveList"
               style="width: 100%; margin-top: 16px;"
-              :header-cell-style="{ background: '#f8fafc', color: '#475569', fontWeight: '600' }"
+              :header-cell-style="{ background: 'var(--fwpt-bg-surface-subtle)', color: 'var(--fwpt-text-secondary)', fontWeight: '600' }"
             >
               <el-table-column prop="id" label="单据号" width="150">
                 <template #default="{ row }">
@@ -505,7 +505,7 @@
             <el-table
               :data="filteredAuditStaffList"
               style="width: 100%;"
-              :header-cell-style="{ background: '#f8fafc', color: '#475569', fontWeight: '600' }"
+              :header-cell-style="{ background: 'var(--fwpt-bg-surface-subtle)', color: 'var(--fwpt-text-secondary)', fontWeight: '600' }"
             >
               <el-table-column prop="applyTime" label="申请提交时间" width="160" />
               <el-table-column label="申请人姓名" min-width="170">
@@ -1555,6 +1555,7 @@
 </template>
 
 <script setup lang="ts">
+import { getPublicWebOrigin } from '../utils/systemConfig'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import QRCode from 'qrcode'
 import {
@@ -1595,7 +1596,7 @@ const staffQrCodeDataUrl = ref('')
 const currentStoreName = computed(() => storeConfig.storeName || '当前门店')
 const effectiveStoreId = computed(() => storeConfig.currentStoreId || localStorage.getItem('seahorse_store_id') || systemData.stores[0]?.storeId || 'S001')
 const staffRegisterLink = computed(() => {
-  const origin = window.location.origin
+  const origin = getPublicWebOrigin()
   return `${origin}/seahorse/staff-register?storeId=${encodeURIComponent(effectiveStoreId.value)}`
 })
 

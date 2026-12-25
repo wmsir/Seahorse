@@ -46,6 +46,7 @@ public class DashboardController {
     @Operation(summary = "获取今日经营核心看板数据 (支持指定门店 storeId)")
     @GetMapping("/stats")
     public ApiResponse<DashboardStatsVO> getStats(@org.springframework.web.bind.annotation.RequestParam(value = "storeId", required = false) String storeId) {
+        TenantContext.assertStaffOperator();
         String targetStoreId = (storeId != null && !storeId.trim().isEmpty()) ? storeId.trim() : TenantContext.getStoreId();
         if (targetStoreId == null || targetStoreId.trim().isEmpty()) {
             targetStoreId = "S001";
@@ -58,6 +59,7 @@ public class DashboardController {
                     String ctxTid = TenantContext.getTenantId();
                     return (ctxTid != null && !ctxTid.trim().isEmpty() && !"PLATFORM".equalsIgnoreCase(ctxTid)) ? ctxTid : "T001";
                 });
+        TenantContext.assertTenantAccess(targetTenantId);
 
         LocalDateTime todayStart = LocalDateTime.of(LocalDate.now(), LocalTime.MIN);
         LocalDateTime todayEnd = LocalDateTime.now();

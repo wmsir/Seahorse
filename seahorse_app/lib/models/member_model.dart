@@ -1,6 +1,7 @@
 import '../core/constants/member_level_helper.dart';
 
 class TimesCardItem {
+  final int? skuId;
   final String cardNo;
   final String templateName;
   final String projectName;
@@ -9,6 +10,7 @@ class TimesCardItem {
   final String expireDate;
 
   TimesCardItem({
+    this.skuId,
     required this.cardNo,
     required this.templateName,
     required this.projectName,
@@ -18,18 +20,26 @@ class TimesCardItem {
   });
 
   factory TimesCardItem.fromJson(Map<String, dynamic> json) {
+    final rawSku = json['skuId'] ?? json['id'];
+    final int? parsedSku = rawSku is num ? rawSku.toInt() : int.tryParse(rawSku?.toString() ?? '');
     return TimesCardItem(
-      cardNo: json['cardNo'] ?? '',
-      templateName: json['templateName'] ?? '超值体验次卡',
-      projectName: json['projectName'] ?? '招牌核心项目',
-      remainingCount: json['remainingCount'] ?? 10,
-      totalCount: json['totalCount'] ?? 10,
-      expireDate: json['expireDate'] ?? '2027-12-31',
+      skuId: parsedSku,
+      cardNo: (json['cardNo'] ?? json['skuId'] ?? json['id'] ?? '').toString(),
+      templateName: (json['templateName'] ?? json['skuName'] ?? '超值体验次卡').toString(),
+      projectName: (json['projectName'] ?? json['skuName'] ?? '招牌核心项目').toString(),
+      remainingCount: json['remainingCount'] is num
+          ? (json['remainingCount'] as num).toInt()
+          : (json['remainingTimes'] is num ? (json['remainingTimes'] as num).toInt() : 10),
+      totalCount: json['totalCount'] is num
+          ? (json['totalCount'] as num).toInt()
+          : (json['totalTimes'] is num ? (json['totalTimes'] as num).toInt() : 10),
+      expireDate: (json['expireDate'] ?? '2027-12-31').toString(),
     );
   }
 
   Map<String, dynamic> toJson() {
     return {
+      if (skuId != null) 'skuId': skuId,
       'cardNo': cardNo,
       'templateName': templateName,
       'projectName': projectName,
@@ -50,7 +60,8 @@ class MemberModel {
   int points;
   String levelName;
   String rawLevel;
-  double discountRate;
+  double discountRate; // 服务类折扣，与后端 MemberLevel.serviceDiscount 保持一致
+  double productDiscountRate; // 实物商品折扣，与后端 MemberLevel.productDiscount 保持一致
   final String registerDate;
   double totalSpent;
   int visitCount;
@@ -70,6 +81,7 @@ class MemberModel {
     this.levelName = '普卡会员',
     this.rawLevel = 'REGULAR',
     this.discountRate = 1.0,
+    this.productDiscountRate = 1.0,
     required this.registerDate,
     this.totalSpent = 0.0,
     this.visitCount = 0,
@@ -95,30 +107,49 @@ class MemberModel {
     final rawLevel = (json['level'] ?? json['levelName'] ?? 'REGULAR').toString();
     String parsedLevelName = '普卡会员';
     double rate = 1.0;
+    double prodRate = 1.0;
 
     if (rawLevel.contains('DIAMOND') || rawLevel.contains('钻') || rawLevel.contains('黑金')) {
       parsedLevelName = '黑钻至尊卡';
       rate = 0.80;
+      prodRate = 0.85;
     } else if (rawLevel.contains('PLATINUM') || rawLevel.contains('白金') || rawLevel.contains('铂金')) {
       parsedLevelName = '至尊白金卡';
       rate = 0.85;
+      prodRate = 0.90;
     } else if (rawLevel == 'VIP' || rawLevel.contains('VIP') || rawLevel.contains('尊享')) {
       parsedLevelName = 'VIP尊享卡';
       rate = 0.88;
+      prodRate = 0.92;
     } else if (rawLevel.contains('GOLD') || rawLevel.contains('金')) {
       parsedLevelName = '黄金VIP卡';
       rate = 0.90;
+      prodRate = 0.95;
     } else if (rawLevel.contains('SILVER') || rawLevel.contains('银')) {
       parsedLevelName = '荣耀银卡';
       rate = 0.95;
+      prodRate = 0.98;
     } else if (rawLevel.isNotEmpty && rawLevel != 'REGULAR') {
       parsedLevelName = rawLevel;
     }
 
-    if (json['discountRate'] != null) {
+    if (json['serviceDiscount'] != null) {
+      rate = json['serviceDiscount'] is num
+          ? (json['serviceDiscount'] as num).toDouble()
+          : (double.tryParse(json['serviceDiscount'].toString()) ?? rate);
+    } else if (json['discountRate'] != null) {
       rate = json['discountRate'] is num
           ? (json['discountRate'] as num).toDouble()
           : (double.tryParse(json['discountRate'].toString()) ?? rate);
+    }
+    if (json['productDiscount'] != null) {
+      prodRate = json['productDiscount'] is num
+          ? (json['productDiscount'] as num).toDouble()
+          : (double.tryParse(json['productDiscount'].toString()) ?? prodRate);
+    } else if (json['productDiscountRate'] != null) {
+      prodRate = json['productDiscountRate'] is num
+          ? (json['productDiscountRate'] as num).toDouble()
+          : (double.tryParse(json['productDiscountRate'].toString()) ?? prodRate);
     }
 
     final dynamic rawBalance = json['balance'] ?? json['totalBalance'];
@@ -147,6 +178,7 @@ class MemberModel {
       levelName: json['levelName'] != null ? json['levelName'].toString() : parsedLevelName,
       rawLevel: rawLevel,
       discountRate: rate,
+      productDiscountRate: prodRate,
       registerDate: regDate,
       totalSpent: parsedSpent,
       visitCount: json['visitCount'] is num ? (json['visitCount'] as num).toInt() : (int.tryParse(json['visitCount']?.toString() ?? '0') ?? 0),
@@ -169,6 +201,7 @@ class MemberModel {
       'level': rawLevel,
       'levelName': levelName,
       'discountRate': discountRate,
+      'productDiscountRate': productDiscountRate,
       'registerDate': registerDate,
       'totalSpent': totalSpent,
       'visitCount': visitCount,

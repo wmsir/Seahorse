@@ -105,4 +105,13 @@ class AppointmentProvider extends ChangeNotifier {
     }
     return ok;
   }
+
+  void reset() {
+    _service.clearCache();
+    _appointments = [];
+    _selectedDate = DateTime.now();
+    _filterStatus = null;
+    _isLoading = false;
+    notifyListeners();
+  }
 }

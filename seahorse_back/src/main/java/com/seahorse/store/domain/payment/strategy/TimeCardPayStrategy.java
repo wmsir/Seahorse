@@ -31,6 +31,9 @@ public class TimeCardPayStrategy implements PaymentChannelStrategy {
 
         Long skuId = context.getTimeCardSkuId();
         int count = context.getTimeCardDeductCount() != null ? context.getTimeCardDeductCount() : 1;
+        if (count <= 0) {
+            return ChannelPayResult.fail("次卡核销次数必须大于0");
+        }
 
         java.time.LocalDate today = java.time.LocalDate.now();
         List<TimeCardBucket> buckets = timeCardBucketRepository.findByMemberIdAndStatus(memberId, com.seahorse.store.domain.member.enums.TimeCardStatus.ACTIVE.name());

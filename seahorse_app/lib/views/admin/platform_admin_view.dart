@@ -202,7 +202,7 @@ class _PlatformAdminViewState extends State<PlatformAdminView> {
               if (widget.onLogout != null) {
                 widget.onLogout!();
               } else {
-                context.read<StoreProvider>().exitDelegation();
+                StoreProvider.resetAllSessionState(context);
                 await context.read<AuthProvider>().logout();
                 if (context.mounted) {
                   Navigator.of(context).pushAndRemoveUntil(
@@ -1381,7 +1381,9 @@ class _PlatformAdminViewState extends State<PlatformAdminView> {
                                       '/vendor/renew',
                                       data: {
                                         'tenantId': tenantId,
+                                        'targetPlan': currentPlan,
                                         'plan': currentPlan,
+                                        'durationMonths': 12,
                                         'storeLimit': storeLimit,
                                       },
                                     );

@@ -142,7 +142,7 @@
         :data="paginatedRecords"
         style="width: 100%; margin-top: 16px;"
         v-loading="loading"
-        :header-cell-style="{ background: '#f8fafc', color: '#334155', fontWeight: '600' }"
+        :header-cell-style="{ background: 'var(--fwpt-bg-surface-subtle)', color: 'var(--fwpt-text-secondary)', fontWeight: '600' }"
       >
         <el-table-column prop="smsId" label="短信流水单号" width="160">
           <template #default="{ row }">
@@ -442,6 +442,7 @@
 </template>
 
 <script setup lang="ts">
+import { getPublicWebOrigin } from '../utils/systemConfig'
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Message, Check, Warning, Coin } from '@element-plus/icons-vue'
@@ -788,7 +789,7 @@ const selectedPkgItem = computed(() => {
 
 const handleOpenPayQrDialog = async () => {
   rechargeDialogVisible.value = false
-  const payUrl = `${window.location.origin}/seahorse/sms-records?order=SMS${Date.now()}&amount=${selectedPkgItem.value?.price || 0}`
+  const payUrl = `${getPublicWebOrigin()}/seahorse/sms-records?order=SMS${Date.now()}&amount=${selectedPkgItem.value?.price || 0}`
   try {
     payQrDataUrl.value = await QRCode.toDataURL(payUrl, { width: 180, margin: 1 })
   } catch (e) {

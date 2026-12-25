@@ -59,7 +59,10 @@ public class ServiceSessionController {
 
     @Operation(summary = "转台 / 转工位")
     @PostMapping("/{id}/transfer")
-    public ApiResponse<String> transferSpace(@PathVariable("id") Long id, @RequestBody TransferSpaceRequest req) {
+    public ApiResponse<String> transferSpace(@PathVariable("id") Long id, @RequestBody(required = false) TransferSpaceRequest req) {
+        if (req == null || req.getTargetSpaceId() == null) {
+            throw new com.seahorse.store.common.ServiceException(400, "请选择目标空间");
+        }
         sessionAppService.transferSpace(id, req.getTargetSpaceId());
         return ApiResponse.success("转台成功", "OK");
     }
@@ -71,8 +74,8 @@ public class ServiceSessionController {
 
     @Operation(summary = "退单 / 取消明细项目")
     @PostMapping("/item/{lineItemId}/cancel")
-    public ApiResponse<String> cancelLineItem(@PathVariable("lineItemId") Long lineItemId, @RequestBody CancelItemRequest req) {
-        sessionAppService.cancelLineItem(lineItemId, req.getReason());
+    public ApiResponse<String> cancelLineItem(@PathVariable("lineItemId") Long lineItemId, @RequestBody(required = false) CancelItemRequest req) {
+        sessionAppService.cancelLineItem(lineItemId, req != null ? req.getReason() : null);
         return ApiResponse.success("退单成功", "OK");
     }
 
@@ -86,21 +89,17 @@ public class ServiceSessionController {
                 SessionStatus.OCCUPIED_ORDERING, SessionStatus.SERVING, SessionStatus.SETTLING);
 
         List<ServiceSession> list = new ArrayList<>();
-        if (storeId != null && !"PLATFORM".equalsIgnoreCase(storeId)) {
-            for (ServiceSession s : sessionRepository.findByStoreIdAndStatusIn(storeId, activeStatuses)) {
+        if (storeId != null && !storeId.trim().isEmpty() && !"PLATFORM".equalsIgnoreCase(storeId)) {
+            for (ServiceSession s : sessionRepository.findByStoreIdAndStatusIn(storeId.trim(), activeStatuses)) {
                 if (TenantContext.isPlatformAdmin() || tenantId.equalsIgnoreCase(s.getTenantId())) {
                     list.add(s);
                 }
             }
+            return ApiResponse.success(list);
         }
 
         List<ServiceSession> tenantSessions = sessionRepository.findByTenantIdAndStatusIn(tenantId, activeStatuses);
-        for (ServiceSession s : tenantSessions) {
-            boolean exists = list.stream().anyMatch(item -> item.getId().equals(s.getId()));
-            if (!exists) {
-                list.add(s);
-            }
-        }
+        list.addAll(tenantSessions);
         return ApiResponse.success(list);
     }
 }

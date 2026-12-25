@@ -23,9 +23,6 @@
         <el-button size="small" :loading="systemData.platformFeedbackLoading" @click="reloadCloudFeedbacks">
           🔄 刷新云端工单
         </el-button>
-        <el-button size="small" type="primary" plain @click="openFwptAdminPortal">
-          🌐 前往 FWPT 全平台超管工单台
-        </el-button>
       </div>
     </div>
 
@@ -210,10 +207,6 @@ const reloadCloudFeedbacks = async () => {
   } catch (e: any) {
     ElMessage.warning(e?.message || '同步云端工单失败')
   }
-}
-
-const openFwptAdminPortal = () => {
-  window.open('https://fwpt.cn/admin.html', '_blank', 'noopener,noreferrer')
 }
 
 onMounted(() => {

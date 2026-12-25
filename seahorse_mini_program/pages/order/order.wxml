@@ -3,29 +3,72 @@
   <view class="session-bar">
     <view class="bar-left">
       <text class="bar-space">当前工位: {{ selectedSpace ? ((selectedSpace.spaceName || selectedSpace.name) + ' (' + (selectedSpace.spaceCode || selectedSpace.code || '工位') + ')') : '尚未绑定工位（请扫码或首页选择）' }}</text>
-      <text class="bar-hint">{{ selectedSpace ? '在场履约中 · 支持多次动态追加' : '为避免误下至其他桌台，请先扫码绑定工位' }}</text>
+      <text class="bar-hint">{{ selectedSpace ? '在场履约中 · 支持多次动态追加与一键呼叫' : '为避免误下至其他桌台，请先扫码绑定工位' }}</text>
     </view>
     <view class="bar-right" bindtap="handleScanBindSpace">
       <text class="bar-status">{{ selectedSpace ? '换码' : '扫码绑定' }}</text>
     </view>
   </view>
 
+  <!-- 快捷呼叫服务条（已绑定工位可见） -->
+  <view class="service-call-bar" wx:if="{{ selectedSpace }}">
+    <text class="call-label">🛎️ 呼叫服务:</text>
+    <scroll-view scroll-x class="call-chips-scroll">
+      <view class="call-chips">
+        <text class="call-chip" bindtap="handleCallService" data-type="呼叫服务管家">呼叫管家</text>
+        <text class="call-chip" bindtap="handleCallService" data-type="加茶水/续杯">加茶水</text>
+        <text class="call-chip" bindtap="handleCallService" data-type="催单/询问进度">催单</text>
+        <text class="call-chip" bindtap="handleCallService" data-type="申请买单结账">呼叫买单</text>
+      </view>
+    </scroll-view>
+  </view>
+
+  <!-- 分类筛选条 -->
+  <scroll-view scroll-x class="category-scroll" wx:if="{{ categories.length > 1 }}">
+    <view class="category-row">
+      <view
+        wx:for="{{ categories }}"
+        wx:key="*this"
+        class="category-pill {{ activeCategory === item ? 'category-pill-active' : '' }}"
+        bindtap="handleSelectCategory"
+        data-cat="{{ item }}"
+      >
+        {{ item }}
+      </view>
+    </view>
+  </scroll-view>
+
+  <!-- 加载失败重试提示 -->
+  <view class="card error-box" wx:if="{{ loadError }}">
+    <text class="error-text">{{ loadError }}</text>
+    <button size="mini" type="warn" bindtap="loadProducts">重新加载</button>
+  </view>
+
+  <!-- 顾客备注 -->
+  <view class="notes-box" wx:if="{{ cart.length > 0 }}">
+    <input class="notes-input" placeholder="选填：口味、力度或特殊要求（如少冰/重点肩颈）" value="{{ notesInput }}" bindinput="onNotesInput" maxlength="80" />
+  </view>
+
   <!-- 点单菜单列表 -->
   <view class="menu-container">
-    <view class="product-item" wx:for="{{ products }}" wx:key="id">
-      <view class="p-details">
-        <view class="p-title">{{ item.name }}</view>
-        <view class="p-sub">{{ item.description || '品质推荐' }}</view>
-        <view class="p-price">￥{{ item.price }}</view>
-      </view>
-
-      <view class="p-actions">
-        <view class="qty-controls" wx:if="{{ cartQtyMap[item.id] > 0 }}">
-          <button class="step-btn" bindtap="handleDecrementItem" data-item="{{ item }}">-</button>
-          <text class="step-num">{{ cartQtyMap[item.id] }}</text>
-          <button class="step-btn step-add" bindtap="handleAddItem" data-item="{{ item }}">+</button>
+    <view wx:if="{{ loading && filteredProducts.length === 0 }}" class="empty-menu">正在加载门店菜单...</view>
+    <view wx:elif="{{ filteredProducts.length === 0 }}" class="empty-menu">当前分类下暂无可点项目</view>
+    <view wx:else>
+      <view class="product-item" wx:for="{{ filteredProducts }}" wx:key="id">
+        <view class="p-details">
+          <view class="p-title">{{ item.name }}</view>
+          <view class="p-sub">{{ item.description || '品质推荐' }}</view>
+          <view class="p-price">￥{{ item.price }}</view>
         </view>
-        <button wx:else class="add-cart-btn" bindtap="handleAddItem" data-item="{{ item }}">+ 追加</button>
+
+        <view class="p-actions">
+          <view class="qty-controls" wx:if="{{ cartQtyMap[item.id] > 0 }}">
+            <button class="step-btn" bindtap="handleDecrementItem" data-item="{{ item }}">-</button>
+            <text class="step-num">{{ cartQtyMap[item.id] }}</text>
+            <button class="step-btn step-add" bindtap="handleAddItem" data-item="{{ item }}">+</button>
+          </view>
+          <button wx:else class="add-cart-btn" bindtap="handleAddItem" data-item="{{ item }}">+ 追加</button>
+        </view>
       </view>
     </view>
   </view>

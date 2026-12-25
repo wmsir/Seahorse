@@ -11,7 +11,6 @@ import 'providers/space_provider.dart';
 import 'providers/appointment_provider.dart';
 import 'providers/cashier_provider.dart';
 import 'providers/member_provider.dart';
-import 'services/notification_poll_service.dart';
 import 'views/login/login_view.dart';
 import 'views/splash_view.dart';
 
@@ -30,10 +29,10 @@ class _SeahorseAppState extends State<SeahorseApp> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     ApiClient.onUnauthorized = (message) {
-      NotificationPollService().stopPolling();
+      final ctx = ApiClient.navigatorKey.currentContext;
+      StoreProvider.resetAllSessionState(ctx);
       _authProvider.logout();
       final nav = ApiClient.navigatorKey.currentState;
-      final ctx = ApiClient.navigatorKey.currentContext;
       if (ctx != null) {
         ScaffoldMessenger.maybeOf(ctx)?.hideCurrentSnackBar();
         ScaffoldMessenger.maybeOf(ctx)?.showSnackBar(

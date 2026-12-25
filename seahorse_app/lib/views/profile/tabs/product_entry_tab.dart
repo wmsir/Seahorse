@@ -483,15 +483,19 @@ class _ProductEntryTabState extends State<ProductEntryTab> {
                       children: [
                         Expanded(
                           child: DropdownButtonFormField<String>(
-                            value: productType,
+                            value: const {'PHYSICAL', 'SERVICE', 'PACKAGE', 'MATERIAL'}.contains(productType)
+                                ? productType
+                                : 'PHYSICAL',
+                            isExpanded: true,
                             decoration: InputDecoration(
                               labelText: '属性分类',
                               border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
                             ),
                             items: const [
-                              DropdownMenuItem(value: 'PHYSICAL', child: Text('🧴 实物零售品')),
-                              DropdownMenuItem(value: 'SERVICE', child: Text('💆 计量服务项')),
-                              DropdownMenuItem(value: 'PACKAGE', child: Text('🎁 组合套餐项')),
+                              DropdownMenuItem(value: 'PHYSICAL', child: Text('🧴 实物零售品', overflow: TextOverflow.ellipsis)),
+                              DropdownMenuItem(value: 'SERVICE', child: Text('💆 计量服务项', overflow: TextOverflow.ellipsis)),
+                              DropdownMenuItem(value: 'PACKAGE', child: Text('🎁 组合套餐项', overflow: TextOverflow.ellipsis)),
+                              DropdownMenuItem(value: 'MATERIAL', child: Text('🧪 耗材原料项', overflow: TextOverflow.ellipsis)),
                             ],
                             onChanged: (val) {
                               if (val != null) {
@@ -511,15 +515,24 @@ class _ProductEntryTabState extends State<ProductEntryTab> {
                         ),
                         const SizedBox(width: 10),
                         Expanded(
-                          child: DropdownButtonFormField<String>(
-                            value: category,
-                            decoration: InputDecoration(
-                              labelText: '行业品类',
-                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                            ),
-                            items: categories.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
-                            onChanged: (val) {
-                              if (val != null) setSheetState(() => category = val);
+                          child: Builder(
+                            builder: (_) {
+                              final dedupCats = <String>{...categories, if (category.isNotEmpty) category}.toList();
+                              final safeCat = dedupCats.contains(category) ? category : (dedupCats.isNotEmpty ? dedupCats.first : '通用商品');
+                              return DropdownButtonFormField<String>(
+                                value: safeCat,
+                                isExpanded: true,
+                                decoration: InputDecoration(
+                                  labelText: '行业品类',
+                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                                ),
+                                items: dedupCats
+                                    .map((c) => DropdownMenuItem(value: c, child: Text(c, overflow: TextOverflow.ellipsis)))
+                                    .toList(),
+                                onChanged: (val) {
+                                  if (val != null) setSheetState(() => category = val);
+                                },
+                              );
                             },
                           ),
                         ),

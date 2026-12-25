@@ -44,7 +44,10 @@ class _CheckoutDialogState extends State<CheckoutDialog> {
       }
 
       if (_selectedMember != null) {
-        cashier.setDiscountRate(_selectedMember!.discountRate);
+        cashier.setDiscountRate(
+          _selectedMember!.discountRate,
+          productRate: _selectedMember!.productDiscountRate,
+        );
         if (_selectedMember!.timesCards.isNotEmpty) {
           _selectedTimesCard = _selectedMember!.timesCards.first;
         }
@@ -73,7 +76,10 @@ class _CheckoutDialogState extends State<CheckoutDialog> {
       });
       return;
     }
-    cashier.setDiscountRate(member.discountRate);
+    cashier.setDiscountRate(
+      member.discountRate,
+      productRate: member.productDiscountRate,
+    );
     final updatedPayableCents = _toCents(cashier.payableAmount);
     setState(() {
       _selectedMember = member;
@@ -179,6 +185,7 @@ class _CheckoutDialogState extends State<CheckoutDialog> {
         customerName: _selectedMember?.name ?? cashier.customerName,
         customerPhone: _selectedMember?.phone ?? cashier.customerPhone,
         timeCardNo: _selectedMethod == PaymentMethod.timesCard ? _selectedTimesCard?.cardNo : null,
+        timeCardSkuId: _selectedMethod == PaymentMethod.timesCard ? _selectedTimesCard?.skuId : null,
       );
     } catch (e) {
       if (mounted) {
@@ -205,12 +212,12 @@ class _CheckoutDialogState extends State<CheckoutDialog> {
         memberProv.updateMemberBalance(_selectedMember!.id, nextBalance);
       }
       if (_selectedMethod == PaymentMethod.timesCard && _selectedMember != null && _selectedTimesCard != null) {
-        await memberProv.deductTimesCard(_selectedMember!.id, _selectedTimesCard!.cardNo);
+        memberProv.loadMembers(storeId: store.currentStoreId, tenantId: store.currentStore?.tenantId);
       } else {
-        memberProv.loadMembers();
+        memberProv.loadMembers(storeId: store.currentStoreId, tenantId: store.currentStore?.tenantId);
       }
       // 重新拉取服务端最新商品库存数据，保证云端与本地状态一致
-      cashier.loadProducts();
+      cashier.loadProducts(storeId: store.currentStoreId);
 
       // 结算完成后同步刷新房态（保持后端落盘的 DIRTY 待清台复位状态，供店员清扫后手动复位）
       if (hadSelectedSpace) {
@@ -392,7 +399,10 @@ class _CheckoutDialogState extends State<CheckoutDialog> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text('会员立减 (${(_selectedMember?.discountRate ?? 1.0) * 10}折)：', style: const TextStyle(color: AppColors.error, fontSize: 13)),
+                            Text(
+                              '会员立减 (${((_selectedMember?.discountRate ?? 1.0) * 10).toStringAsFixed(1).replaceAll(RegExp(r'\.0$'), '')}折起)：',
+                              style: const TextStyle(color: AppColors.error, fontSize: 13),
+                            ),
                             Text(
                               '-${Formatters.currency(cashier.discountAmount)}',
                               style: const TextStyle(

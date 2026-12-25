@@ -108,6 +108,7 @@ public class IndustryPresetTemplateController {
     @Operation(summary = "超级管理员保存与更新指定行业全景预设配置")
     @PostMapping("/save")
     public ApiResponse<String> saveIndustryPreset(@RequestBody SaveIndustryTemplateCmd cmd) {
+        TenantContext.assertPlatformAdmin();
         if (cmd.getIndustry() == null || cmd.getIndustry().trim().isEmpty()) {
             return ApiResponse.error(400, "行业标识代码不能为空");
         }
@@ -148,13 +149,14 @@ public class IndustryPresetTemplateController {
             return ApiResponse.success("行业全景配置已成功保存至数据库！", "OK");
         } catch (Exception e) {
             log.error("保存行业全景模板异常", e);
-            return ApiResponse.error(500, "保存行业配置失败: " + e.getMessage());
+            return ApiResponse.error(500, "保存行业配置失败，请稍后重试");
         }
     }
 
     @Operation(summary = "超级管理员重置指定行业为系统出厂标准预设")
     @PostMapping("/reset/{industry}")
     public ApiResponse<String> resetIndustryPreset(@PathVariable("industry") String industry) {
+        TenantContext.assertPlatformAdmin();
         String ind = (industry != null ? industry.trim().toUpperCase() : "BEAUTY");
         IndustryPresetTemplate defaultTemplate = buildDefaultTemplate(ind);
 

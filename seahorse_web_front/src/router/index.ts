@@ -1,6 +1,6 @@
 import { createRouter, createWebHistory, createWebHashHistory, type RouteRecordRaw } from 'vue-router'
 import MainLayout from '../layout/MainLayout.vue'
-import { isDesktopTauriEnv, isPlatformAdminRole, isTenantBossRole } from '../utils/systemConfig'
+import { clearAllSeahorseSessionState, isDesktopTauriEnv, isPlatformAdminRole, isTenantBossRole, resolveApiUrl } from '../utils/systemConfig'
 
 const routes: RouteRecordRaw[] = [
   {
@@ -300,6 +300,11 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '会员详情', icon: 'User' }
       }
     ]
+  },
+  {
+    path: '/:pathMatch(.*)*',
+    name: 'NotFoundFallback',
+    redirect: '/dashboard'
   }
 ]
 
@@ -308,8 +313,14 @@ const router = createRouter({
   routes
 })
 
-// 路由全局守卫：统一鉴权与员工可见页签权限拦截
-router.beforeEach((to, _from, next) => {
+const PLATFORM_ONLY_PREFIXES = ['/platform-dashboard', '/vendor']
+
+const isPlatformOnlyPath = (path: string): boolean => {
+  return PLATFORM_ONLY_PREFIXES.some(prefix => path === prefix || path.startsWith(`${prefix}-`) || path.startsWith(`${prefix}/`))
+}
+
+// 路由全局守卫：统一鉴权、OneID 服务端令牌交换与员工可见页签权限拦截
+router.beforeEach(async (to, _from, next) => {
   // 0. 兼容性支持：Web History 模式下若通过 hash (如 /settings#/job-apply) 访问，自动重定向至纯净独立求职页面
   if (!isDesktopTauriEnv() && typeof window !== 'undefined' && window.location.hash && window.location.hash.includes('/job-apply')) {
     const rawHash = window.location.hash
@@ -334,45 +345,55 @@ router.beforeEach((to, _from, next) => {
     }
   }
 
-  // 1.5 支持 FWPT 统一通行证 (OneID) ?sso_token= 单点免密直达
+  // 1.5 支持 FWPT 统一通行证 (OneID) ?sso_token= 单点直达：必须经由服务端 /auth/oneid-exchange 验签换取真实门店 JWT，并立即清理 URL 参数
   try {
-    const rawSsoToken = (to.query.sso_token as string) || new URLSearchParams(window.location.search).get('sso_token')
+    const rawSsoToken = (to.query.sso_token as string) || (typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('sso_token') : null)
     if (rawSsoToken) {
-      localStorage.setItem('fwpt_token', rawSsoToken)
-      localStorage.setItem('seahorse_token', rawSsoToken)
-      let uname = 'admin'
-      let rname = 'FWPT通行证用户'
-      try {
-        const parts = rawSsoToken.split('.')
-        if (parts.length === 3) {
-          const b64 = parts[1].replace(/-/g, '+').replace(/_/g, '/')
-          const payload = JSON.parse(decodeURIComponent(escape(window.atob(b64))))
-          if (payload && payload.sub) {
-            uname = payload.sub
-            rname = payload.realName || payload.sub
-          }
+      // 立即从浏览器地址栏移除 sso_token，防止敏感令牌滞留历史记录或 Referer
+      if (typeof window !== 'undefined' && window.history && typeof window.history.replaceState === 'function') {
+        const cleanUrl = new URL(window.location.href)
+        cleanUrl.searchParams.delete('sso_token')
+        window.history.replaceState({}, document.title, cleanUrl.pathname + cleanUrl.search + cleanUrl.hash)
+      }
+      const resp = await fetch(resolveApiUrl('/api/auth/oneid-exchange'), {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${rawSsoToken}`
+        },
+        body: JSON.stringify({ token: rawSsoToken })
+      })
+      const json = await resp.json().catch(() => null)
+      if (resp.ok && json?.code === 200 && json?.data?.token) {
+        const vo = json.data
+        clearAllSeahorseSessionState()
+        localStorage.setItem('fwpt_token', rawSsoToken)
+        localStorage.setItem('seahorse_token', vo.token)
+        localStorage.setItem('seahorse_user', vo.realName || vo.username || '')
+        localStorage.setItem('seahorse_username', vo.username || '')
+        localStorage.setItem('seahorse_real_name', vo.realName || vo.username || '')
+        localStorage.setItem('seahorse_role', vo.role || 'STORE_MANAGER')
+        if (vo.storeId) localStorage.setItem('seahorse_store_id', vo.storeId)
+        if (vo.storeName) localStorage.setItem('seahorse_store_name', vo.storeName)
+        if (vo.tenantId) localStorage.setItem('seahorse_tenant_id', vo.tenantId)
+        if (vo.tenantName) localStorage.setItem('seahorse_tenant_name', vo.tenantName)
+        if (vo.id) localStorage.setItem('seahorse_staff_id', String(vo.id))
+        const isDev = isPlatformAdminRole(vo.role, vo.username)
+        if (to.path === '/login' || to.path === '/') {
+          return next({ path: isDev ? '/platform-dashboard' : '/dashboard', replace: true })
         }
-      } catch (_e) {}
-      const isDev = uname.toLowerCase() === 'admin'
-      const existingStoreId = localStorage.getItem('seahorse_store_id') || 'S001'
-      const existingTenantId = localStorage.getItem('seahorse_tenant_id') || 'T001'
-      const existingTenantName = localStorage.getItem('seahorse_tenant_name') || '海马智慧商业连锁集团'
-      localStorage.setItem('seahorse_user', rname)
-      localStorage.setItem('seahorse_username', uname)
-      localStorage.setItem('seahorse_real_name', rname)
-      localStorage.setItem('seahorse_role', isDev ? 'PLATFORM_DEVELOPER' : (localStorage.getItem('seahorse_role') || 'SUPER_ADMIN'))
-      localStorage.setItem('seahorse_store_id', existingStoreId)
-      localStorage.setItem('seahorse_tenant_id', existingTenantId)
-      localStorage.setItem('seahorse_tenant_name', existingTenantName)
-      localStorage.setItem('seahorse_plan', localStorage.getItem('seahorse_plan') || 'FLAGSHIP')
-      localStorage.removeItem('seahorse_user_menu_paths')
-      localStorage.removeItem('seahorse_allowed_stores')
-      localStorage.removeItem('seahorse_staff_id')
-      if (to.path === '/login' || to.path === '/') {
-        return next(isDev ? '/platform-dashboard' : '/dashboard')
+        const cleanedQuery = { ...to.query }
+        delete cleanedQuery.sso_token
+        return next({ path: to.path, query: cleanedQuery, replace: true })
+      } else {
+        clearAllSeahorseSessionState()
+        return next({ path: '/login', replace: true })
       }
     }
-  } catch (_err) {}
+  } catch (_err) {
+    clearAllSeahorseSessionState()
+    return next({ path: '/login', replace: true })
+  }
 
   // 2. 登录页、租户注册页、对外自助开卡/员工入职页、求职微页面、包厢专属扫码点餐、顾客小票会员主页直接放行 (免登录)
   const publicPaths = ['/login', '/tenant-register', '/register', '/member-register', '/self-register', '/staff-register', '/job-apply', '/table-order', '/member/benefits', '/member-benefits']
@@ -380,24 +401,30 @@ router.beforeEach((to, _from, next) => {
     return next()
   }
 
-  // 2. 未登录统一重定向到登录页
+  // 2.2 未登录统一重定向到登录页并保留回跳地址
   const token = localStorage.getItem('seahorse_token')
   if (!token) {
-    return next('/login')
+    const redirect = to.fullPath && to.fullPath !== '/' && to.fullPath !== '/dashboard' ? to.fullPath : undefined
+    return next(redirect ? { path: '/login', query: { redirect } } : '/login')
   }
 
   const role = localStorage.getItem('seahorse_role') || ''
   const uname = localStorage.getItem('seahorse_username') || ''
   const isPlatformAdmin = isPlatformAdminRole(role, uname)
 
-  // 2.5 扫码盒与支付通道权限守卫：非超级管理员严禁访问支付通道配置，一律重定向至工作台
+  // 2.5 平台开发商总控路由严格隔离：非平台超级管理员禁止进入 /platform-dashboard 及所有 /vendor* 页面
+  if (isPlatformOnlyPath(to.path) && !isPlatformAdmin) {
+    return next(role === 'CUSTOMER_MEMBER' ? '/member-portal' : '/dashboard')
+  }
+
+  // 2.6 扫码盒与支付通道权限守卫：非超级管理员严禁访问支付通道配置，一律重定向至工作台
   const isSuperAdminRole = isPlatformAdmin || role === 'SUPER_ADMIN'
   if (to.path === '/payment-settings' && !isSuperAdminRole) {
     return next('/dashboard')
   }
 
   // 3. 开发商专席重定向
-  if (role === 'PLATFORM_DEVELOPER' || role === 'PLATFORM_ADMIN' || role === 'PLATFORM_SUPER_ADMIN') {
+  if (isPlatformAdmin) {
     const devAllowedPaths = [
       '/platform-dashboard',
       '/vendor-tenants',
@@ -429,7 +456,7 @@ router.beforeEach((to, _from, next) => {
     return next('/member-portal')
   }
 
-  // 5. 租户老板拥有业务豁免权限（平台总控级支付通道与考勤定位仅限平台开发维护人）
+  // 5. 租户老板拥有门店业务豁免权限（平台总控级支付通道、考勤定位及 /vendor* 除外）
   if (isTenantBossRole(role)) {
     if ((to.path === '/payment-settings' || to.path === '/map-settings') && !isPlatformAdmin) {
       return next('/settings')
@@ -437,12 +464,12 @@ router.beforeEach((to, _from, next) => {
     return next()
   }
 
-  // 6. 员工岗位按租户配置的【可见与可用功能页签】进行权限校验与越权拦截
+  // 6. 员工岗位按租户配置的【可见与可用功能页签】进行权限校验与越权拦截（默认拒绝未授权页面）
   try {
     const rawPaths = localStorage.getItem('seahorse_user_menu_paths')
     if (rawPaths) {
       const allowedPaths: string[] = JSON.parse(rawPaths)
-      if (Array.isArray(allowedPaths) && allowedPaths.length > 0) {
+      if (Array.isArray(allowedPaths)) {
         const path = to.path
         const isAllowed =
           path === '/profile' ||
@@ -453,7 +480,6 @@ router.beforeEach((to, _from, next) => {
           (['/session-board', '/cashier'].includes(path) && allowedPaths.includes('/dashboard'))
 
         if (!isAllowed) {
-          // 越权拦截，自动跳转至该员工拥有的首个合法页签
           const fallback = allowedPaths[0] || '/profile'
           return next(fallback)
         }

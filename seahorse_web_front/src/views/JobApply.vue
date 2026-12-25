@@ -355,9 +355,9 @@ const handleSubmit = async () => {
     status: 'PENDING'
   }
 
-  // 1. 同步提交至云端后端 API (支持手机与电脑跨端协同实时呈现)
+  // 1. 同步提交至云端后端 API（严格以服务端入库回执为准，禁止失败伪造投递成功）
   try {
-    await fetch(resolveApiUrl('/api/job-application/submit'), {
+    const resp = await fetch(resolveApiUrl('/api/job-application/submit'), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -365,8 +365,25 @@ const handleSubmit = async () => {
       },
       body: JSON.stringify(newApp)
     })
-  } catch (err) {
-    console.warn('API sync fallback to local storage:', err)
+    const text = await resp.text()
+    let json: any = null
+    try {
+      json = text ? JSON.parse(text) : null
+    } catch {
+      json = null
+    }
+    if (!resp.ok || !json || json.code !== 200) {
+      submitting.value = false
+      ElMessage.error(json?.message || `简历提交失败（状态 ${resp.status}），请稍后重试`)
+      return
+    }
+    if (json.data?.id) {
+      newApp.id = json.data.id
+    }
+  } catch (err: any) {
+    submitting.value = false
+    ElMessage.error(err?.message || '网络连接异常，简历投递未送达，请重试')
+    return
   }
 
   // 2. 本地缓存留底 (同手机号同岗位覆盖更新之前内容，避免生成多份重复数据)

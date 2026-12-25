@@ -38,7 +38,7 @@ class CashierService {
       payload['storeId'] = effStoreId;
       payload['tenantId'] = effTenantId;
       final response = await _client.dio.post('/product/save', data: payload);
-      if (response.statusCode == 200 && response.data != null) {
+      if (ApiClient.isSuccess(response) && response.data != null) {
         final dynamic raw = response.data;
         final data = (raw is Map && raw.containsKey('data')) ? raw['data'] : raw;
         if (data is Map) {
@@ -55,9 +55,7 @@ class CashierService {
   Future<bool> deleteProduct(dynamic id) async {
     try {
       final response = await _client.dio.delete('/product/$id');
-      if (response.statusCode == 200) {
-        return true;
-      }
+      return ApiClient.isSuccess(response);
     } catch (e) {
       print('CashierService deleteProduct server response: $e');
     }
@@ -93,7 +91,7 @@ class CashierService {
   Future<Map<String, dynamic>?> saveCategory(Map<String, dynamic> categoryData) async {
     try {
       final response = await _client.dio.post('/product/category/save', data: categoryData);
-      if (response.statusCode == 200 && response.data != null) {
+      if (ApiClient.isSuccess(response) && response.data != null) {
         final dynamic raw = response.data;
         final data = (raw is Map && raw.containsKey('data')) ? raw['data'] : raw;
         if (data is Map) {
@@ -110,9 +108,7 @@ class CashierService {
   Future<bool> deleteCategory(dynamic id) async {
     try {
       final response = await _client.dio.delete('/product/category/$id');
-      if (response.statusCode == 200) {
-        return true;
-      }
+      return ApiClient.isSuccess(response);
     } catch (e) {
       print('CashierService deleteCategory error: $e');
     }
@@ -132,6 +128,7 @@ class CashierService {
     String? customerName,
     String? customerPhone,
     String? timeCardNo,
+    int? timeCardSkuId,
     required List<OrderLineItem> items,
     required double totalAmount,
     double discountAmount = 0.0,
@@ -165,6 +162,13 @@ class CashierService {
     }
 
     try {
+      final savedCashierName = LocalStorage.getString('seahorse_real_name');
+      final savedUser = LocalStorage.getString('seahorse_user');
+      final cashierDisplayName = (savedCashierName != null && savedCashierName.trim().isNotEmpty)
+          ? savedCashierName.trim()
+          : ((savedUser != null && savedUser.trim().isNotEmpty) ? savedUser.trim() : '前台收银员');
+      final resolvedSkuId = timeCardSkuId ?? int.tryParse(timeCardNo ?? '');
+
       final checkoutCmd = {
         'orderNo': orderNo,
         if (memberId != null) 'memberId': memberId,
@@ -176,13 +180,15 @@ class CashierService {
         'spaceName': spaceName ?? '移动收银台',
         'customerName': customerName ?? '散客顾客',
         'customerPhone': customerPhone ?? '',
-        'cashierName': '移动店员',
+        'cashierName': cashierDisplayName,
         if (timeCardNo != null && timeCardNo.isNotEmpty) 'timeCardNo': timeCardNo,
         'splitItems': [
           {
             'channel': backendChannel,
             'amount': roundedPayable,
             if (backendChannel == 'CASH') 'tenderedAmount': roundedPayable,
+            if (backendChannel == 'TIME_CARD' && resolvedSkuId != null) 'timeCardSkuId': resolvedSkuId,
+            if (backendChannel == 'TIME_CARD') 'timeCardDeductCount': 1,
             if (timeCardNo != null && timeCardNo.isNotEmpty) 'timeCardNo': timeCardNo,
           }
         ],
@@ -195,12 +201,8 @@ class CashierService {
         }).toList(),
       };
       final response = await _client.dio.post('/billing/checkout', data: checkoutCmd);
-      if (response.statusCode != 200) {
-        throw Exception('结账服务响应异常（状态码 ${response.statusCode}），未完成结算');
-      }
-      if (response.data is Map && response.data['code'] != null && response.data['code'] != 200) {
-        final errMsg = response.data['message']?.toString() ?? '结账校验未通过，未完成结算';
-        throw Exception(errMsg);
+      if (!ApiClient.isSuccess(response)) {
+        throw Exception(ApiClient.extractErrorMessage(response, fallback: '结账校验未通过，未完成结算'));
       }
       String confirmedOrderNo = orderNo;
       if (response.data is Map) {
@@ -264,7 +266,7 @@ class CashierService {
         'storeId': storeId,
         'remarks': remarks,
       });
-      return response.statusCode == 200;
+      return ApiClient.isSuccess(response);
     } catch (e) {
       print('CashierService saveCommonRemarks error: $e');
       return false;

@@ -67,6 +67,9 @@ public class DualBalanceAccount {
      * @return [扣除本金, 扣除赠金]
      */
     public BigDecimal[] deductProportional(BigDecimal amount) {
+        if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new ServiceException(400, "扣款金额必须大于0");
+        }
         BigDecimal total = getTotalBalance();
         if (total.compareTo(amount) < 0) {
             throw new ServiceException("储值账户总余额不足（当前总余额: ￥" + total + ", 需扣除: ￥" + amount + "）");
@@ -111,6 +114,9 @@ public class DualBalanceAccount {
      * @return [扣除本金, 扣除赠金]
      */
     public BigDecimal[] deductPrincipalFirst(BigDecimal amount) {
+        if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new ServiceException(400, "扣款金额必须大于0");
+        }
         BigDecimal total = getTotalBalance();
         if (total.compareTo(amount) < 0) {
             throw new ServiceException("储值账户总余额不足（当前总余额: ￥" + total + ", 需扣除: ￥" + amount + "）");
@@ -151,6 +157,12 @@ public class DualBalanceAccount {
     public void recharge(BigDecimal principal, BigDecimal gift) {
         BigDecimal p = principal != null ? principal : BigDecimal.ZERO;
         BigDecimal g = gift != null ? gift : BigDecimal.ZERO;
+        if (p.compareTo(BigDecimal.ZERO) < 0 || g.compareTo(BigDecimal.ZERO) < 0) {
+            throw new ServiceException(400, "充值本金和赠金金额不能为负数");
+        }
+        if (p.add(g).compareTo(BigDecimal.ZERO) <= 0) {
+            throw new ServiceException(400, "充值总金额必须大于0");
+        }
 
         this.principalBalance = (this.principalBalance != null ? this.principalBalance : BigDecimal.ZERO).add(p);
         this.giftBalance = (this.giftBalance != null ? this.giftBalance : BigDecimal.ZERO).add(g);

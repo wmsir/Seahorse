@@ -75,6 +75,7 @@ public class StoreNoticeController {
     @Operation(summary = "发布或更新门店运营规范 / 日常公告 / 特急通知")
     @PostMapping("/save")
     public ApiResponse<StoreNotice> saveNotice(@RequestBody StoreNotice notice) {
+        TenantContext.assertTenantAdmin();
         if (notice.getId() != null) {
             noticeRepository.findById(notice.getId())
                     .ifPresent(existing -> TenantContext.assertTenantAccess(existing.getTenantId()));
@@ -112,6 +113,7 @@ public class StoreNoticeController {
     @Operation(summary = "下架/废止或删除规范公告")
     @PostMapping("/delete")
     public ApiResponse<Boolean> deleteNotice(@RequestParam("id") Long id) {
+        TenantContext.assertTenantAdmin();
         Optional<StoreNotice> opt = noticeRepository.findById(id);
         if (opt.isPresent()) {
             StoreNotice notice = opt.get();

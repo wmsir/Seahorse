@@ -30,6 +30,8 @@ import java.util.List;
 public class MemberController {
 
     private final MemberAssetAppService memberAssetAppService;
+    private final com.seahorse.store.infrastructure.repository.MemberRepository memberRepository;
+    private final com.seahorse.store.infrastructure.repository.TimeCardBucketRepository timeCardBucketRepository;
     private final com.seahorse.store.application.service.AuditLogAppService auditLogAppService;
     private final jakarta.servlet.http.HttpServletRequest request;
 
@@ -45,8 +47,10 @@ public class MemberController {
     @Operation(summary = "会员注册开卡")
     @PostMapping("/register")
     public ApiResponse<Member> register(@RequestBody MemberRegisterCommand cmd) {
-        if (!com.seahorse.store.context.TenantContext.isAuthenticated()) {
-            // 匿名扫码自助注册强制清零初始储值/赠金及越权指定等级
+        boolean isStaff = com.seahorse.store.context.TenantContext.isAuthenticated()
+                && !"CUSTOMER_MEMBER".equalsIgnoreCase(com.seahorse.store.context.TenantContext.getRole());
+        if (!isStaff) {
+            // 匿名扫码自助注册或顾客角色强制清零初始储值/赠金及越权指定等级
             cmd.setInitialPrincipal(java.math.BigDecimal.ZERO);
             cmd.setInitialGift(java.math.BigDecimal.ZERO);
             cmd.setLevel(null);
@@ -134,6 +138,7 @@ public class MemberController {
     @Operation(summary = "【海马体核心】保存/更新会员个性偏好记忆标签")
     @PostMapping("/preference")
     public ApiResponse<MemberPreference> savePreference(@RequestBody SavePreferenceCommand cmd) {
+        assertStaffOperator();
         MemberPreference pref = memberAssetAppService.savePreference(cmd);
         String clientIp = AuthController.getClientIp(request);
         String clientDevice = AuthController.getClientDevice(request);
@@ -290,6 +295,46 @@ public class MemberController {
     public ApiResponse<List<com.seahorse.store.domain.member.model.MemberRechargeRecord>> getMemberRecharges(@PathVariable("id") Long id) {
         assertStaffOperator();
         return ApiResponse.success(memberAssetAppService.getMemberRecharges(id));
+    }
+
+    @Operation(summary = "核销/扣减会员有效次卡次数 (支持移动端与前台快捷核销)")
+    @PostMapping("/time-card/deduct")
+    @org.springframework.transaction.annotation.Transactional(rollbackFor = Exception.class)
+    public ApiResponse<TimeCardBucket> deductTimeCard(@RequestBody java.util.Map<String, Object> body) {
+        assertStaffOperator();
+        if (body == null || body.get("memberId") == null) {
+            throw new com.seahorse.store.common.ServiceException(400, "会员ID不能为空");
+        }
+        Long memberId = Long.valueOf(String.valueOf(body.get("memberId")));
+        int count = body.get("count") != null ? Integer.parseInt(String.valueOf(body.get("count"))) : 1;
+        if (count <= 0) {
+            throw new com.seahorse.store.common.ServiceException(400, "核销次数必须大于0");
+        }
+        Member member = memberRepository.findById(memberId)
+                .orElseThrow(() -> new com.seahorse.store.common.ServiceException(404, "未找到该会员档案"));
+        com.seahorse.store.context.TenantContext.assertTenantAccess(member.getTenantId());
+
+        Long skuId = body.get("skuId") != null ? Long.valueOf(String.valueOf(body.get("skuId"))) : null;
+        String cardNo = body.get("cardNo") != null ? String.valueOf(body.get("cardNo")).trim() : null;
+        java.time.LocalDate today = java.time.LocalDate.now();
+        List<TimeCardBucket> buckets = timeCardBucketRepository.findByMemberIdAndStatus(
+                memberId, com.seahorse.store.domain.member.enums.TimeCardStatus.ACTIVE.name());
+        TimeCardBucket target = buckets.stream()
+                .filter(b -> b.getExpireDate() == null || !b.getExpireDate().isBefore(today))
+                .filter(b -> b.getRemainingTimes() != null && b.getRemainingTimes() >= count)
+                .filter(b -> {
+                    if (skuId != null && skuId > 0) return skuId.equals(b.getSkuId());
+                    if (cardNo != null && !cardNo.isEmpty()) {
+                        return cardNo.equals(String.valueOf(b.getId())) || cardNo.equals(String.valueOf(b.getSkuId())) || cardNo.equalsIgnoreCase(b.getSkuName());
+                    }
+                    return true;
+                })
+                .findFirst()
+                .orElseThrow(() -> new com.seahorse.store.common.ServiceException(400, "未找到剩余次数充足的有效次卡"));
+
+        target.deductTimes(count);
+        TimeCardBucket saved = timeCardBucketRepository.save(target);
+        return ApiResponse.success("次卡核销成功", saved);
     }
 
     @Operation(summary = "获取全量会员等级成长与晋升规则阶梯")

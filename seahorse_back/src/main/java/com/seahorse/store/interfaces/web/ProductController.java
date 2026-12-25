@@ -43,12 +43,42 @@ public class ProductController {
             }
         }
         if (storeId == null || storeId.trim().isEmpty()) {
-            return ApiResponse.success(productRepository.findByTenantId(tenantId));
+            return ApiResponse.success(sanitizePublicProducts(productRepository.findByTenantId(tenantId)));
         }
         if (type != null) {
-            return ApiResponse.success(productRepository.findByStoreIdAndProductType(storeId, type));
+            List<Product> typed = productRepository.findByStoreIdAndProductType(storeId, type)
+                    .stream()
+                    .filter(p -> Boolean.TRUE.equals(p.getAvailable()))
+                    .toList();
+            return ApiResponse.success(sanitizePublicProducts(typed));
         }
-        return ApiResponse.success(productRepository.findByStoreIdAndAvailableTrue(storeId));
+        return ApiResponse.success(sanitizePublicProducts(productRepository.findByStoreIdAndAvailableTrue(storeId)));
+    }
+
+    private List<Product> sanitizePublicProducts(List<Product> source) {
+        if (TenantContext.isAuthenticated() && !"CUSTOMER_MEMBER".equalsIgnoreCase(TenantContext.getRole())) {
+            return source;
+        }
+        return source.stream().map(p -> Product.builder()
+                .id(p.getId())
+                .tenantId(p.getTenantId())
+                .storeId(p.getStoreId())
+                .productCode(p.getProductCode())
+                .name(p.getName())
+                .categoryId(p.getCategoryId())
+                .categoryName(p.getCategoryName())
+                .productType(p.getProductType())
+                .price(p.getPrice())
+                .costPrice(null)
+                .stock(p.getStock())
+                .unit(p.getUnit())
+                .imageUrl(p.getImageUrl())
+                .description(p.getDescription())
+                .durationMinutes(p.getDurationMinutes())
+                .defaultCommission(null)
+                .available(p.getAvailable())
+                .build()
+        ).toList();
     }
 
     @Operation(summary = "获取分类列表（可按行业与门店过滤）")
@@ -152,6 +182,12 @@ public class ProductController {
         if (product.getStoreId() == null || product.getStoreId().trim().isEmpty()) {
             String sid = TenantContext.getStoreId();
             product.setStoreId(sid != null && !sid.trim().isEmpty() ? sid : "S001");
+        } else {
+            storeRepository.findByStoreId(product.getStoreId().trim())
+                    .ifPresent(st -> TenantContext.assertTenantAccess(st.getTenantId()));
+        }
+        if (product.getPrice() != null && product.getPrice().compareTo(java.math.BigDecimal.ZERO) < 0) {
+            throw new ServiceException(400, "商品价格不能为负数");
         }
         if (product.getProductCode() == null || product.getProductCode().trim().isEmpty()) {
             product.setProductCode("PRD" + System.currentTimeMillis());
@@ -175,6 +211,14 @@ public class ProductController {
     @PostMapping("/bom/save")
     public ApiResponse<ProductBom> saveBom(@RequestBody ProductBom bom) {
         TenantContext.assertTenantAdmin();
+        if (bom.getId() != null) {
+            bomRepository.findById(bom.getId()).ifPresent(existing -> {
+                if (existing.getServiceProductId() != null) {
+                    productRepository.findById(existing.getServiceProductId())
+                            .ifPresent(svc -> TenantContext.assertTenantAccess(svc.getTenantId()));
+                }
+            });
+        }
         if (bom.getServiceProductId() != null) {
             Product svc = productRepository.findById(bom.getServiceProductId())
                     .orElseThrow(() -> new ServiceException("服务项目不存在"));

@@ -11,19 +11,24 @@ import com.seahorse.store.domain.session.model.SessionLineItem;
 import com.seahorse.store.infrastructure.repository.CommissionRecordRepository;
 import com.seahorse.store.infrastructure.repository.MemberRepository;
 import com.seahorse.store.infrastructure.repository.PerformerShareRepository;
+import com.seahorse.store.infrastructure.repository.SessionLineItemRepository;
 import com.seahorse.store.infrastructure.repository.StoreRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.event.TransactionPhase;
+import org.springframework.transaction.event.TransactionalEventListener;
 
 import com.seahorse.store.interfaces.web.StoreSpaceController;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Component
@@ -31,14 +36,15 @@ import java.util.List;
 public class DomainEventListener {
 
     private final PerformerShareRepository performerShareRepository;
+    private final SessionLineItemRepository sessionLineItemRepository;
     private final CommissionRecordRepository commissionRecordRepository;
     private final StoreRepository storeRepository;
     private final MemberRepository memberRepository;
     private final ChannelNotificationAppService channelNotificationAppService;
 
     @Async
-    @EventListener
-    @Transactional(rollbackFor = Exception.class)
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    @Transactional(propagation = Propagation.REQUIRES_NEW, rollbackFor = Exception.class)
     public void handleItemAppended(ItemAppendedEvent event) {
         log.info("【事件触发】会话追加项目事件: sessionNo={}, batchNo={}",
                 event.getSession().getSessionNo(), event.getBatch().getBatchNo());
@@ -109,13 +115,13 @@ public class DomainEventListener {
     }
 
     @Async
-    @EventListener
-    @Transactional(rollbackFor = Exception.class)
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    @Transactional(propagation = Propagation.REQUIRES_NEW, rollbackFor = Exception.class)
     public void handleBillingCompleted(BillingCompletedEvent event) {
         log.info("【事件触发】结算完成事件: orderNo={}, 订单总额={}",
                 event.getOrder().getOrderNo(), event.getOrder().getActualAmount());
 
-        // 1. 全渠道即时消费动账通知 (会员累计消费/积分/等级已在 BillingCheckoutAppService 事务内完成单次更新)
+        // 1. 全渠道即时消费动账通知 (显式传入订单租户ID，杜绝异步线程 ThreadLocal 回退至 T001)
         com.seahorse.store.domain.member.model.Member member = null;
         try {
             if (event.getOrder().getMemberId() != null) {
@@ -126,20 +132,23 @@ public class DomainEventListener {
                 if (orderTenantId != null && !orderTenantId.trim().isEmpty()) {
                     member = memberRepository.findByTenantIdAndPhone(orderTenantId, phone).orElse(null);
                 }
-                if (member == null) {
-                    member = memberRepository.findByPhone(phone).orElse(null);
-                }
             }
             channelNotificationAppService.sendConsumeNotification(event.getOrder(), event.getPaymentRecords(), member);
         } catch (Exception ex) {
             log.error("消费动账全渠道即时推送触发异常", ex);
         }
 
-        // 2. 异步解析并沉淀员工工时提成 (若有关联会话工单)
+        // 2. 异步解析并沉淀员工工时提成 (严格过滤已退订/取消明细项，杜绝退单发提成)
         Long sessionId = event.getOrder().getSessionId();
         if (sessionId != null) {
+            Set<Long> activeLineItemIds = sessionLineItemRepository.findBySessionIdAndStatus(sessionId, "ACTIVE").stream()
+                    .map(SessionLineItem::getId)
+                    .collect(Collectors.toSet());
             List<PerformerShare> shares = performerShareRepository.findBySessionId(sessionId);
             for (PerformerShare share : shares) {
+                if (share.getLineItemId() != null && !activeLineItemIds.contains(share.getLineItemId())) {
+                    continue;
+                }
                 BigDecimal comm = share.getCommissionAmount() != null ? share.getCommissionAmount() : BigDecimal.ZERO;
 
                 CommissionRecord record = CommissionRecord.builder()

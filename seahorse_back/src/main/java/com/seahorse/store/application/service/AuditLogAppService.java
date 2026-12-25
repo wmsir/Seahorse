@@ -172,7 +172,8 @@ public class AuditLogAppService {
      */
     @Transactional(readOnly = true)
     public Page<SecurityAuditLog> queryLogs(String tenantId, String username, String keyword, int page, int size) {
-        Pageable pageable = PageRequest.of(Math.max(0, page - 1), Math.max(1, size));
+        int safeSize = Math.min(100, Math.max(1, size));
+        Pageable pageable = PageRequest.of(Math.max(0, page - 1), safeSize);
         return securityAuditLogRepository.searchLogs(tenantId, username, keyword, pageable);
     }
 

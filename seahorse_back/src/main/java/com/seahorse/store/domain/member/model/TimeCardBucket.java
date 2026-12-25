@@ -58,6 +58,9 @@ public class TimeCardBucket {
     private LocalDateTime updatedAt;
 
     public void deductTimes(int count) {
+        if (count <= 0) {
+            throw new ServiceException(400, "次卡核销次数必须大于0");
+        }
         if (remainingTimes == null || remainingTimes < count) {
             throw new ServiceException("次卡剩余次数不足（当前剩余 " + (remainingTimes == null ? 0 : remainingTimes) + " 次，需核销 " + count + " 次）");
         }

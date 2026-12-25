@@ -651,6 +651,23 @@ const handleConfirmSimulatePay = async () => {
 const executeRegister = async (payMethod: string) => {
   submittingMember.value = true
   try {
+    // 先调用服务端真实开卡入库，失败时必须阻断并提示，严禁本地假成功
+    const regRes: any = await registerMemberApi({
+      name: memberForm.value.name.trim(),
+      phone: memberForm.value.phone.trim(),
+      gender: memberForm.value.gender,
+      birthday: memberForm.value.birthday,
+      initialPrincipal: memberForm.value.chargeOption?.principal || 0,
+      initialGift: memberForm.value.chargeOption?.gift || 0,
+      storeId: targetStoreId.value,
+      paymentMethod: payMethod
+    })
+
+    const backendMemberId = regRes?.id || regRes?.data?.id
+    if (!backendMemberId) {
+      throw new Error(regRes?.message || '服务端未返回会员编号，开卡失败')
+    }
+
     const res = systemData.registerMember({
       name: memberForm.value.name.trim(),
       phone: memberForm.value.phone.trim(),
@@ -658,72 +675,34 @@ const executeRegister = async (payMethod: string) => {
       birthday: memberForm.value.birthday,
       habits: [...memberForm.value.habits],
       registeredStoreId: targetStoreId.value,
-      initialPrincipal: memberForm.value.chargeOption?.principal || 0,
-      initialGift: memberForm.value.chargeOption?.gift || 0,
+      initialPrincipal: 0,
+      initialGift: 0,
       paymentMethod: payMethod
     })
 
+    const oldId = res.id
+    res.id = backendMemberId
+    if (regRes?.memberNo) res.memberNo = regRes.memberNo
+    if (regRes?.level) res.level = regRes.level
+    if (regRes?.levelName) res.levelName = regRes.levelName
+    systemData.persistMembers()
+    systemData.rechargeOrders.forEach(ro => {
+      if (ro.memberId === oldId) {
+        ro.memberId = backendMemberId
+      }
+    })
+    systemData.persistRechargeOrders()
+
     createdMember.value = res
     memberSuccess.value = true
-
-    // 后台真实同步保存
-    try {
-      const regRes: any = await registerMemberApi({
-        name: memberForm.value.name.trim(),
-        phone: memberForm.value.phone.trim(),
-        gender: memberForm.value.gender,
-        birthday: memberForm.value.birthday,
-        initialPrincipal: memberForm.value.chargeOption?.principal || 0,
-        initialGift: memberForm.value.chargeOption?.gift || 0,
-        storeId: targetStoreId.value,
-        paymentMethod: payMethod
-      })
-
-      const backendMemberId = regRes?.id || regRes?.data?.id || (createdMember.value ? createdMember.value.id : null)
-      if (backendMemberId) {
-        if (createdMember.value) {
-          const oldId = createdMember.value.id
-          createdMember.value.id = backendMemberId
-          if (regRes?.memberNo) createdMember.value.memberNo = regRes.memberNo
-          if (regRes?.level) createdMember.value.level = regRes.level
-          if (regRes?.levelName) createdMember.value.levelName = regRes.levelName
-          const localMem = systemData.members.find(m => m.phone === memberForm.value.phone.trim())
-          if (localMem) {
-            localMem.id = backendMemberId
-            if (regRes?.memberNo) localMem.memberNo = regRes.memberNo
-            if (regRes?.level) localMem.level = regRes.level
-            if (regRes?.levelName) localMem.levelName = regRes.levelName
-            systemData.persistMembers()
-            systemData.rechargeOrders.forEach(ro => {
-              if (ro.memberId === oldId) {
-                ro.memberId = backendMemberId
-              }
-            })
-            systemData.persistRechargeOrders()
-          }
-        }
-        for (const h of memberForm.value.habits) {
-          try {
-            await savePreferenceApi({
-              memberId: backendMemberId,
-              category: 'HABIT',
-              tagKey: '常客自主偏好',
-              tagValue: h
-            })
-          } catch (pe) {
-            console.warn('保存偏好标签跳过', pe)
-          }
-        }
-      }
-    } catch (e) {
-      console.warn('Backend sync skipped, local persistent store guaranteed.', e)
-    }
 
     if (payMethod === 'FREE') {
       ElMessage.success('会员开卡成功！欢迎加入会员！')
     }
   } catch (e: any) {
-    ElMessage.error(e.message || '开卡失败')
+    if (!e?._handledByInterceptor) {
+      ElMessage.error(e?.friendlyMessage || e?.message || '开卡失败，请稍后重试')
+    }
     throw e
   } finally {
     submittingMember.value = false
@@ -741,15 +720,9 @@ const resetMemberForm = () => {
 }
 
 const handleGoMemberPortal = () => {
-  const mId = createdMember.value?.id
-  const mPhone = memberForm.value.phone?.trim()
-  const mName = memberForm.value.name?.trim()
-  localStorage.setItem('seahorse_token', 'token_member_' + Date.now())
-  localStorage.setItem('seahorse_user', mName || '')
-  localStorage.setItem('seahorse_role', 'CUSTOMER_MEMBER')
-  if (mId) localStorage.setItem('seahorse_member_id', String(mId))
-  if (mPhone) localStorage.setItem('seahorse_member_phone', String(mPhone))
-  router.push(`/member-portal?phone=${encodeURIComponent(mPhone || '')}&memberId=${mId || ''}`)
+  const mPhone = memberForm.value.phone?.trim() || ''
+  ElMessage.info('请通过短信验证码登录会员中心查看专属权益')
+  router.push({ path: '/login', query: { role: 'member', phone: mPhone } })
 }
 </script>
 

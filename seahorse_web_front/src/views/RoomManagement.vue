@@ -1504,6 +1504,7 @@
 </template>
 
 <script setup lang="ts">
+import { getPublicWebOrigin } from '../utils/systemConfig'
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useSystemDataStore, type SpaceEntity } from '../stores/systemDataStore'
@@ -2399,7 +2400,7 @@ const loadSpaces = async () => {
         capacity: item.capacity || 4,
         floorZone: item.floorZone || '一楼养生区',
         currentSessionId: item.currentSessionId || null,
-        qrCodeUrl: item.qrCodeUrl || `${window.location.origin}/seahorse/table-order?tenantId=${encodeURIComponent(localStorage.getItem('seahorse_tenant_id') || 'T001')}&storeId=${encodeURIComponent(item.storeId || sId || 'S001')}&spaceCode=${encodeURIComponent(item.spaceCode || '')}`,
+        qrCodeUrl: item.qrCodeUrl || `${getPublicWebOrigin()}/seahorse/table-order?tenantId=${encodeURIComponent(localStorage.getItem('seahorse_tenant_id') || 'T001')}&storeId=${encodeURIComponent(item.storeId || sId || 'S001')}&spaceCode=${encodeURIComponent(item.spaceCode || '')}`,
         minConsumeAmount: item.minConsumeAmount || 0,
         hourlyFee: item.hourlyFee || 0,
         facilities: typeof item.facilities === 'string' ? item.facilities.split(',').filter(Boolean) : (item.facilities || []),
@@ -2739,7 +2740,7 @@ const handleSaveSpaceForm = async () => {
       ? spaceFormData.value.facilities.join(',')
       : (spaceFormData.value.facilities || '')
 
-    const qrUrl = spaceFormData.value.qrCodeUrl || `${window.location.origin}/seahorse/table-order?tenantId=${encodeURIComponent(localStorage.getItem('seahorse_tenant_id') || 'T001')}&storeId=${encodeURIComponent(selectedStoreId.value || 'S001')}&spaceCode=${encodeURIComponent(spaceFormData.value.spaceCode || '')}`
+    const qrUrl = spaceFormData.value.qrCodeUrl || `${getPublicWebOrigin()}/seahorse/table-order?tenantId=${encodeURIComponent(localStorage.getItem('seahorse_tenant_id') || 'T001')}&storeId=${encodeURIComponent(selectedStoreId.value || 'S001')}&spaceCode=${encodeURIComponent(spaceFormData.value.spaceCode || '')}`
 
     const payload: any = {
       ...spaceFormData.value,
@@ -2926,7 +2927,7 @@ const handleConfirmBatchCreate = async () => {
       hourlyFee: 0,
       facilities: '独立洗手间,新风系统,功夫茶台,隔音静音',
       notes: '批量快速预设生成',
-      qrCodeUrl: `${window.location.origin}/seahorse/table-order?tenantId=${encodeURIComponent(localStorage.getItem('seahorse_tenant_id') || 'T001')}&storeId=${encodeURIComponent(selectedStoreId.value || 'S001')}&spaceCode=${encodeURIComponent(item.code || '')}`
+      qrCodeUrl: `${getPublicWebOrigin()}/seahorse/table-order?tenantId=${encodeURIComponent(localStorage.getItem('seahorse_tenant_id') || 'T001')}&storeId=${encodeURIComponent(selectedStoreId.value || 'S001')}&spaceCode=${encodeURIComponent(item.code || '')}`
     }))
 
     // 1. 调用批量接口保存入库
@@ -2974,7 +2975,7 @@ const currentQrTargetUrl = ref('')
 const buildTableOrderUrl = (space: SpaceEntity) => {
   const tenantId = localStorage.getItem('seahorse_tenant_id') || 'T001'
   const storeId = selectedStoreId.value || 'S001'
-  const origin = window.location.origin
+  const origin = getPublicWebOrigin()
   return `${origin}/seahorse/table-order?tenantId=${tenantId}&storeId=${storeId}&spaceId=${space.id}&spaceCode=${space.spaceCode}&spaceName=${encodeURIComponent(space.spaceName)}`
 }
 

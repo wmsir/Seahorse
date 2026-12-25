@@ -47,14 +47,23 @@ public class ServiceSessionAppService {
 
     @Transactional(rollbackFor = Exception.class)
     public ServiceSession openSession(OpenSessionCommand cmd) {
+        if (cmd == null || cmd.getSpaceId() == null) {
+            throw new ServiceException(400, "空间/工位ID不能为空");
+        }
         ServiceSpace space = spaceRepository.findById(cmd.getSpaceId())
-                .orElseThrow(() -> new ServiceException("未找到该空间/工位"));
+                .orElseThrow(() -> new ServiceException(404, "未找到该空间/工位"));
         TenantContext.assertTenantAccess(space.getTenantId());
         String tenantId = space.getTenantId();
         String storeId = space.getStoreId() != null ? space.getStoreId() : TenantContext.getStoreId();
 
         if (space.getStatus() == SpaceStatus.OCCUPIED) {
-            throw new ServiceException("当前空间/工位正在服务中，无法重复开单");
+            throw new ServiceException(409, "当前空间/工位正在服务中，无法重复开单");
+        }
+        if (space.getStatus() == SpaceStatus.DIRTY) {
+            throw new ServiceException(409, "当前空间/工位尚未清台复位，请先清台后再开单");
+        }
+        if (space.getStatus() == SpaceStatus.MAINTENANCE) {
+            throw new ServiceException(409, "当前空间/工位处于停用维护中，暂不可开单");
         }
 
         // 查验会员身份
@@ -99,7 +108,7 @@ public class ServiceSessionAppService {
             }
         }
 
-        String sessionNo = "SS" + System.currentTimeMillis();
+        String sessionNo = "SS" + System.currentTimeMillis() + UUID.randomUUID().toString().substring(0, 4).toUpperCase();
 
         ServiceSession session = ServiceSession.builder()
                 .tenantId(tenantId)
@@ -134,12 +143,18 @@ public class ServiceSessionAppService {
 
     @Transactional(rollbackFor = Exception.class)
     public SessionDetailVO appendItems(AppendItemsCommand cmd) {
+        if (cmd == null || cmd.getSessionId() == null) {
+            throw new ServiceException(400, "在场会话ID不能为空");
+        }
+        if (cmd.getItems() == null || cmd.getItems().isEmpty()) {
+            throw new ServiceException(400, "追加的商品或服务项目不能为空");
+        }
         ServiceSession session = sessionRepository.findById(cmd.getSessionId())
-                .orElseThrow(() -> new ServiceException("未找到对应会话"));
+                .orElseThrow(() -> new ServiceException(404, "未找到对应会话"));
         TenantContext.assertTenantAccess(session.getTenantId());
 
-        if (session.getStatus() == SessionStatus.CLOSED) {
-            throw new ServiceException("会话已关闭，不可追加项目");
+        if (session.getStatus() == SessionStatus.CLOSED || session.getStatus() == SessionStatus.SETTLED_WAIT_CLEAN) {
+            throw new ServiceException(409, "当前会话已结账或已关闭，不可继续追加项目");
         }
 
         long existingBatches = batchRepository.countBySessionId(session.getId());
@@ -178,7 +193,8 @@ public class ServiceSessionAppService {
             TenantContext.assertTenantAccess(product.getTenantId());
 
             int qty = itemParam.getQuantity() != null && itemParam.getQuantity() > 0 ? itemParam.getQuantity() : 1;
-            BigDecimal subtotal = product.getPrice().multiply(BigDecimal.valueOf(qty));
+            BigDecimal unitPrice = product.getPrice() != null ? product.getPrice() : BigDecimal.ZERO;
+            BigDecimal subtotal = unitPrice.multiply(BigDecimal.valueOf(qty));
             batchTotal = batchTotal.add(subtotal);
 
             SessionLineItem lineItem = SessionLineItem.builder()
@@ -189,7 +205,7 @@ public class ServiceSessionAppService {
                     .productName(product.getName())
                     .productType(product.getProductType().name())
                     .categoryName(product.getCategoryName())
-                    .price(product.getPrice())
+                    .price(unitPrice)
                     .quantity(qty)
                     .subtotal(subtotal)
                     .modifiers(itemParam.getModifiers())
@@ -260,20 +276,30 @@ public class ServiceSessionAppService {
 
     @Transactional(rollbackFor = Exception.class)
     public void transferSpace(Long sessionId, Long targetSpaceId) {
+        if (targetSpaceId == null) {
+            throw new ServiceException(400, "目标空间ID不能为空");
+        }
         ServiceSession session = sessionRepository.findById(sessionId)
-                .orElseThrow(() -> new ServiceException("未找到在场会话"));
+                .orElseThrow(() -> new ServiceException(404, "未找到在场会话"));
         TenantContext.assertTenantAccess(session.getTenantId());
+        if (session.getStatus() == SessionStatus.CLOSED || session.getStatus() == SessionStatus.SETTLED_WAIT_CLEAN) {
+            throw new ServiceException(409, "已结账或已关闭的会话不可转台");
+        }
 
         ServiceSpace oldSpace = spaceRepository.findById(session.getSpaceId())
-                .orElseThrow(() -> new ServiceException("原空间不存在"));
+                .orElseThrow(() -> new ServiceException(404, "原空间不存在"));
         TenantContext.assertTenantAccess(oldSpace.getTenantId());
 
         ServiceSpace newSpace = spaceRepository.findById(targetSpaceId)
-                .orElseThrow(() -> new ServiceException("目标空间不存在"));
+                .orElseThrow(() -> new ServiceException(404, "目标空间不存在"));
         TenantContext.assertTenantAccess(newSpace.getTenantId());
 
+        if (oldSpace.getStoreId() != null && newSpace.getStoreId() != null
+                && !oldSpace.getStoreId().equalsIgnoreCase(newSpace.getStoreId())) {
+            throw new ServiceException(400, "不支持跨门店转台，请选择同一门店内的空闲空间");
+        }
         if (newSpace.getStatus() != SpaceStatus.IDLE) {
-            throw new ServiceException("目标空间已被占用或非空闲状态，无法转入");
+            throw new ServiceException(409, "目标空间已被占用或非空闲状态，无法转入");
         }
 
         oldSpace.releaseToIdle();
@@ -294,19 +320,30 @@ public class ServiceSessionAppService {
     @Transactional(rollbackFor = Exception.class)
     public void cancelLineItem(Long lineItemId, String reason) {
         SessionLineItem item = lineItemRepository.findById(lineItemId)
-                .orElseThrow(() -> new ServiceException("明细项不存在"));
+                .orElseThrow(() -> new ServiceException(404, "明细项不存在"));
 
         ServiceSession session = sessionRepository.findById(item.getSessionId())
-                .orElseThrow(() -> new ServiceException("会话不存在"));
+                .orElseThrow(() -> new ServiceException(404, "会话不存在"));
         TenantContext.assertTenantAccess(session.getTenantId());
+        if (session.getStatus() == SessionStatus.CLOSED || session.getStatus() == SessionStatus.SETTLED_WAIT_CLEAN) {
+            throw new ServiceException(409, "该会话已结账或已关闭，无法退订取消项目");
+        }
 
         if (LineItemStatus.CANCELLED.name().equals(item.getStatus())) {
-            throw new ServiceException("该项目已取消");
+            throw new ServiceException(409, "该项目已取消");
         }
 
         item.setStatus(LineItemStatus.CANCELLED.name());
         item.setCancelReason(reason);
         lineItemRepository.save(item);
+
+        // 同步清理已取消明细对应的技师提成分摊记录，避免退菜/退项仍计发提成
+        List<PerformerShare> itemShares = performerShareRepository.findBySessionId(session.getId()).stream()
+                .filter(s -> item.getId().equals(s.getLineItemId()))
+                .toList();
+        if (!itemShares.isEmpty()) {
+            performerShareRepository.deleteAll(itemShares);
+        }
 
         BigDecimal newTotal = session.getTotalAmount().subtract(item.getSubtotal()).max(BigDecimal.ZERO);
         session.setTotalAmount(newTotal);

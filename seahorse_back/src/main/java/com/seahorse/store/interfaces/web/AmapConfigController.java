@@ -24,7 +24,15 @@ import java.util.Optional;
 public class AmapConfigController {
 
     private final AmapConfigRepository amapConfigRepository;
-    private final RestTemplate restTemplate = new RestTemplate();
+    private final RestTemplate restTemplate = createTimedRestTemplate();
+
+    private static RestTemplate createTimedRestTemplate() {
+        org.springframework.http.client.SimpleClientHttpRequestFactory rf =
+                new org.springframework.http.client.SimpleClientHttpRequestFactory();
+        rf.setConnectTimeout(8000);
+        rf.setReadTimeout(12000);
+        return new RestTemplate(rf);
+    }
 
     @org.springframework.beans.factory.annotation.Value("${seahorse.amap.web-key:${SEAHORSE_AMAP_WEB_KEY:}}")
     private String defaultAmapWebKey;
@@ -90,7 +98,9 @@ public class AmapConfigController {
         }
 
         AmapConfigDTO dto = new AmapConfigDTO();
-        dto.setWebApiKey(config.getWebApiKey());
+        boolean canViewServerKey = TenantContext.isTenantAdmin();
+        String rawWebKey = config.getWebApiKey() != null ? config.getWebApiKey() : "";
+        dto.setWebApiKey(canViewServerKey ? (rawWebKey.isEmpty() ? "" : "******") : "");
         dto.setJsApiKey(config.getJsApiKey());
         dto.setSecurityCode(config.getSecurityCode());
         dto.setAllowedRadiusMeters(config.getAllowedRadiusMeters() != null ? config.getAllowedRadiusMeters() : 500);
@@ -116,7 +126,9 @@ public class AmapConfigController {
         AmapConfig config = amapConfigRepository.findByTenantId(tenantId)
                 .orElseGet(() -> AmapConfig.builder().tenantId(finalTenantId).storeId("S001").build());
 
-        if (dto.getWebApiKey() != null) config.setWebApiKey(dto.getWebApiKey().trim());
+        if (dto.getWebApiKey() != null && !"******".equals(dto.getWebApiKey().trim())) {
+            config.setWebApiKey(dto.getWebApiKey().trim());
+        }
         if (dto.getJsApiKey() != null) config.setJsApiKey(dto.getJsApiKey().trim());
         if (dto.getSecurityCode() != null) config.setSecurityCode(dto.getSecurityCode().trim());
         if (dto.getAllowedRadiusMeters() != null) config.setAllowedRadiusMeters(dto.getAllowedRadiusMeters());
@@ -126,17 +138,27 @@ public class AmapConfigController {
         if (dto.getStoreName() != null) config.setStoreName(dto.getStoreName().trim());
 
         amapConfigRepository.save(config);
-        log.info("【高德与考勤配置保存成功】tenantId={}, webApiKey={}, radius={}m, store={}",
-                tenantId, config.getWebApiKey(), config.getAllowedRadiusMeters(), config.getStoreName());
+        log.info("【高德与考勤配置保存成功】tenantId={}, webApiKeyConfigured={}, radius={}m, store={}",
+                tenantId, config.getWebApiKey() != null && !config.getWebApiKey().isEmpty(),
+                config.getAllowedRadiusMeters(), config.getStoreName());
 
-        return ApiResponse.success("高德地图与考勤定位配置已保存", dto);
+        AmapConfigDTO savedDto = new AmapConfigDTO();
+        savedDto.setWebApiKey(config.getWebApiKey() != null && !config.getWebApiKey().isEmpty() ? "******" : "");
+        savedDto.setJsApiKey(config.getJsApiKey());
+        savedDto.setSecurityCode(config.getSecurityCode());
+        savedDto.setAllowedRadiusMeters(config.getAllowedRadiusMeters());
+        savedDto.setStoreLongitude(config.getStoreLongitude());
+        savedDto.setStoreLatitude(config.getStoreLatitude());
+        savedDto.setStoreAddress(config.getStoreAddress());
+        savedDto.setStoreName(config.getStoreName());
+        return ApiResponse.success("高德地图与考勤定位配置已保存", savedDto);
     }
 
     @Operation(summary = "测试高德Web服务Key有效性")
     @GetMapping("/test")
     public ApiResponse<Map<String, Object>> testAmapApiKey(@RequestParam(required = false) String key) {
         TenantContext.assertTenantAdmin();
-        if (key == null || key.trim().isEmpty()) {
+        if (key == null || key.trim().isEmpty() || "******".equals(key.trim())) {
             String tenantId = TenantContext.getTenantId();
             if (tenantId == null || tenantId.isEmpty()) tenantId = "T001";
             TenantContext.assertTenantAccess(tenantId);
@@ -206,8 +228,7 @@ public class AmapConfigController {
         } catch (Exception e) {
             log.error("测试高德 API Key 发生网络异常", e);
             result.put("valid", false);
-            result.put("error", e.getMessage());
-            return ApiResponse.error(500, "连接高德服务器超时或网络异常: " + e.getMessage());
+            return ApiResponse.error(500, "连接高德服务器超时或网络异常，请稍后重试");
         }
     }
 }

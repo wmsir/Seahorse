@@ -263,10 +263,15 @@ public class LeaveApplicationController {
 
     @Operation(summary = "主管或店长审批请假申请")
     @PostMapping("/audit")
+    @org.springframework.transaction.annotation.Transactional(rollbackFor = Exception.class)
     public ApiResponse<LeaveApplicationDTO> auditLeave(@RequestBody AuditLeaveCommand cmd) {
         TenantContext.assertTenantAdmin();
         if (cmd == null || cmd.getLeaveId() == null || cmd.getLeaveId().trim().isEmpty()) {
             return ApiResponse.error(400, "请假单号不能为空");
+        }
+        if (cmd.getAction() == null
+                || (!"APPROVE".equalsIgnoreCase(cmd.getAction().trim()) && !"REJECT".equalsIgnoreCase(cmd.getAction().trim()))) {
+            return ApiResponse.error(400, "审批动作仅支持 APPROVE 或 REJECT");
         }
         Optional<LeaveApplication> targetOpt = leaveApplicationRepository.findById(cmd.getLeaveId());
         if (targetOpt.isEmpty()) {
@@ -275,6 +280,9 @@ public class LeaveApplicationController {
 
         LeaveApplication app = targetOpt.get();
         TenantContext.assertTenantAccess(app.getTenantId());
+        if (!"PENDING".equalsIgnoreCase(app.getStatus())) {
+            return ApiResponse.error(409, "该请假单当前状态为 [" + app.getStatus() + "]，仅待审批单据允许审批");
+        }
         // 业务规则防呆：员工不得自行审批本人发起的请假申请（含登录账号校验与审批人姓名校验）
         Long currentUserId = TenantContext.getUserId();
         String currentUsername = TenantContext.getUsername();
@@ -374,9 +382,25 @@ public class LeaveApplicationController {
         return "店长/主管";
     }
 
+    private boolean isLeaveOwnerOrAdmin(LeaveApplication app) {
+        if (TenantContext.isPlatformAdmin()) return true;
+        String role = TenantContext.getRole();
+        if (role != null && java.util.Set.of("SUPER_ADMIN", "STORE_MANAGER", "TENANT_ADMIN", "STORE_OWNER", "MERCHANT_ADMIN")
+                .contains(role.trim().toUpperCase())) {
+            return true;
+        }
+        Long uid = TenantContext.getUserId();
+        String uname = TenantContext.getUsername();
+        if (uid != null && app.getStaffId() != null && uid.equals(app.getStaffId())) return true;
+        if (uname != null && !uname.isEmpty() && (uname.equals(app.getPhone()) || uname.equals(app.getStaffName()))) return true;
+        return false;
+    }
+
     @Operation(summary = "员工撤销/撤回请假申请")
     @PostMapping("/revoke")
+    @org.springframework.transaction.annotation.Transactional(rollbackFor = Exception.class)
     public ApiResponse<LeaveApplicationDTO> revokeLeave(@RequestBody RevokeLeaveCommand cmd) {
+        TenantContext.assertStaffOperator();
         if (cmd == null || cmd.getLeaveId() == null || cmd.getLeaveId().trim().isEmpty()) {
             return ApiResponse.error(400, "请假单号不能为空");
         }
@@ -387,6 +411,9 @@ public class LeaveApplicationController {
 
         LeaveApplication app = targetOpt.get();
         TenantContext.assertTenantAccess(app.getTenantId());
+        if (!isLeaveOwnerOrAdmin(app)) {
+            return ApiResponse.error(403, "无权撤回其他员工的请假申请");
+        }
         if ("APPROVED".equalsIgnoreCase(app.getStatus())) {
             return ApiResponse.error(400, "已通过的请假不可直接撤回，请走销假流程");
         }
@@ -417,7 +444,9 @@ public class LeaveApplicationController {
 
     @Operation(summary = "编辑修改并重新提交请假申请")
     @PostMapping("/update")
+    @org.springframework.transaction.annotation.Transactional(rollbackFor = Exception.class)
     public ApiResponse<LeaveApplicationDTO> updateLeave(@RequestBody UpdateLeaveCommand cmd) {
+        TenantContext.assertStaffOperator();
         if (cmd == null || cmd.getLeaveId() == null || cmd.getLeaveId().trim().isEmpty()) {
             return ApiResponse.error(400, "请假单号不能为空");
         }
@@ -428,6 +457,9 @@ public class LeaveApplicationController {
 
         LeaveApplication app = targetOpt.get();
         TenantContext.assertTenantAccess(app.getTenantId());
+        if (!isLeaveOwnerOrAdmin(app)) {
+            return ApiResponse.error(403, "无权编辑其他员工的请假申请");
+        }
         if ("APPROVED".equalsIgnoreCase(app.getStatus())) {
             return ApiResponse.error(400, "已审核通过的假单不可直接修改");
         }

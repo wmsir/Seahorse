@@ -742,13 +742,11 @@ import { useStoreConfig } from '../stores/store'
 import { useSystemDataStore } from '../stores/systemDataStore'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { getDateBadge } from '../utils/chineseHolidayUtils'
-import {
-  getActiveBaseUrl,
+import { getActiveBaseUrl,
   getReferralRecords,
   getUnreadRewardNotificationForTenant,
   acknowledgeRewardNotification,
-  type ReferralRecord
-} from '../utils/systemConfig'
+  type ReferralRecord, getPublicWebOrigin } from '../utils/systemConfig'
 import {
   Share,
   DocumentCopy,
@@ -1297,7 +1295,7 @@ const dashboardQrUrl = ref('')
 
 const effectiveStoreId = computed(() => storeConfig.currentStoreId || localStorage.getItem('seahorse_store_id') || 'S001')
 const currentQuickLink = computed(() => {
-  const origin = window.location.origin
+  const origin = getPublicWebOrigin()
   if (quickQrType.value === 'member') {
     const sId = encodeURIComponent(effectiveStoreId.value)
     const sName = encodeURIComponent(storeConfig.storeName || '')

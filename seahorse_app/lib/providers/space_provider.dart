@@ -70,6 +70,21 @@ class SpaceProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  void clearFilters() {
+    _selectedZone = 'ALL';
+    _selectedStatus = null;
+    notifyListeners();
+  }
+
+  void reset() {
+    _spaceService.clearCache();
+    _spaces = [];
+    _selectedZone = 'ALL';
+    _selectedStatus = null;
+    _isLoading = false;
+    notifyListeners();
+  }
+
   /// 开台入座
   Future<bool> openSession({
     required String storeId,

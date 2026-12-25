@@ -6,6 +6,10 @@ class MemberService {
   final ApiClient _client = ApiClient();
   final List<MemberModel> _localMembers = [];
 
+  void clearCache() {
+    _localMembers.clear();
+  }
+
   Future<List<MemberModel>> getMembers({String? query, String? tenantId, String? storeId}) async {
     try {
       final savedTenantId = LocalStorage.getString('seahorse_tenant_id');
@@ -28,10 +32,12 @@ class MemberService {
 
       final response = await _client.dio.get('/member/search', queryParameters: params);
       List<MemberModel> mapped = [];
-      if (response.statusCode == 200 && response.data != null) {
+      bool serverOk = false;
+      if (ApiClient.isSuccess(response) && response.data != null) {
         final dynamic raw = response.data;
         final list = (raw is Map && raw.containsKey('data')) ? raw['data'] : raw;
         if (list is List) {
+          serverOk = true;
           mapped = list.map((e) => MemberModel.fromJson(Map<String, dynamic>.from(e as Map))).toList();
         }
       }
@@ -40,19 +46,22 @@ class MemberService {
       if (mapped.isEmpty && (query == null || query.trim().isEmpty)) {
         try {
           final fallbackResp = await _client.dio.get('/member/search', queryParameters: {'tenantId': curTenantId});
-          if (fallbackResp.statusCode == 200 && fallbackResp.data != null) {
+          if (ApiClient.isSuccess(fallbackResp) && fallbackResp.data != null) {
             final dynamic raw = fallbackResp.data;
             final list = (raw is Map && raw.containsKey('data')) ? raw['data'] : raw;
-            if (list is List && list.isNotEmpty) {
+            if (list is List) {
+              serverOk = true;
               mapped = list.map((e) => MemberModel.fromJson(Map<String, dynamic>.from(e as Map))).toList();
             }
           }
         } catch (_) {}
       }
 
-      if (mapped.isNotEmpty) {
-        _localMembers.clear();
-        _localMembers.addAll(mapped);
+      if (serverOk) {
+        if (query == null || query.trim().isEmpty) {
+          _localMembers.clear();
+          _localMembers.addAll(mapped);
+        }
         return mapped;
       }
     } catch (e) {
@@ -107,7 +116,7 @@ class MemberService {
 
     try {
       final response = await _client.dio.post('/member/register', data: cmd);
-      if (response.statusCode == 200 && response.data != null) {
+      if (ApiClient.isSuccess(response) && response.data != null) {
         final dynamic raw = response.data;
         final data = (raw is Map && raw.containsKey('data')) ? raw['data'] : raw;
         if (data is Map) {
@@ -116,12 +125,11 @@ class MemberService {
           return created;
         }
       }
+      throw Exception(ApiClient.extractErrorMessage(response, fallback: '会员建档失败，请检查手机号是否已存在'));
     } catch (e) {
       print('MemberService registerMember API note: $e');
       rethrow;
     }
-
-    throw Exception('会员建档失败，未收到服务端响应');
   }
 
   /// 会员卡充值
@@ -132,7 +140,7 @@ class MemberService {
         'principalAmount': amount,
         'giftAmount': bonus,
       });
-      if (response.statusCode == 200) {
+      if (ApiClient.isSuccess(response)) {
         await getMembers();
         return true;
       }
@@ -142,33 +150,37 @@ class MemberService {
     return false;
   }
 
-  /// 次卡核销扣减（同步云端与本地）
+  /// 次卡核销扣减（严格以服务端核销回执为准）
   Future<bool> deductTimesCard(int memberId, String cardNo) async {
     try {
-      await _client.dio.post('/member/time-card/deduct', data: {
+      final response = await _client.dio.post('/member/time-card/deduct', data: {
         'memberId': memberId,
         'cardNo': cardNo,
         'count': 1,
       });
-    } catch (_) {}
-    final memberIndex = _localMembers.indexWhere((m) => m.id == memberId);
-    if (memberIndex == -1) return false;
-    final member = _localMembers[memberIndex];
-    final cardIndex = member.timesCards.indexWhere((c) => c.cardNo == cardNo);
-    if (cardIndex == -1) return false;
-    final card = member.timesCards[cardIndex];
-    if (card.remainingCount > 0) {
-      card.remainingCount -= 1;
+      if (!ApiClient.isSuccess(response)) {
+        return false;
+      }
+      final memberIndex = _localMembers.indexWhere((m) => m.id == memberId);
+      if (memberIndex != -1) {
+        final member = _localMembers[memberIndex];
+        final cardIndex = member.timesCards.indexWhere((c) => c.cardNo == cardNo);
+        if (cardIndex != -1 && member.timesCards[cardIndex].remainingCount > 0) {
+          member.timesCards[cardIndex].remainingCount -= 1;
+        }
+      }
       return true;
+    } catch (e) {
+      print('MemberService deductTimesCard API error: $e');
+      return false;
     }
-    return false;
   }
 
   /// 修改会员档案资料（手机端与服务端保持一致）
   Future<bool> updateMember(int memberId, Map<String, dynamic> data) async {
     try {
       final response = await _client.dio.put('/member/$memberId', data: data);
-      if (response.statusCode == 200) {
+      if (ApiClient.isSuccess(response)) {
         await getMembers();
         return true;
       }
@@ -182,7 +194,7 @@ class MemberService {
   Future<List<Map<String, dynamic>>> getMemberOrders(int memberId) async {
     try {
       final response = await _client.dio.get('/member/$memberId/orders');
-      if (response.statusCode == 200 && response.data != null) {
+      if (ApiClient.isSuccess(response) && response.data != null) {
         final dynamic raw = response.data;
         final list = (raw is Map && raw.containsKey('data')) ? raw['data'] : raw;
         if (list is List) {
@@ -202,7 +214,7 @@ class MemberService {
         'pointsDelta': delta,
         'reason': reason,
       });
-      if (response.statusCode == 200) {
+      if (ApiClient.isSuccess(response)) {
         await getMembers();
         return true;
       }

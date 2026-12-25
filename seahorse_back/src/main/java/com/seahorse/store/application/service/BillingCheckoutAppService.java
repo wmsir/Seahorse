@@ -70,8 +70,8 @@ public class BillingCheckoutAppService {
                 .orElseThrow(() -> new ServiceException("未找到该在场会话"));
         TenantContext.assertTenantAccess(session.getTenantId());
 
-        if (session.getStatus() == SessionStatus.CLOSED) {
-            throw new ServiceException("会话已结束");
+        if (session.getStatus() == SessionStatus.CLOSED || session.getStatus() == SessionStatus.SETTLED_WAIT_CLEAN) {
+            throw new ServiceException(409, "会话已结算或已结束，不可重复发起买单");
         }
 
         session.setStatus(SessionStatus.SETTLING);
@@ -192,11 +192,15 @@ public class BillingCheckoutAppService {
             }
 
             BigDecimal fee = BigDecimal.ZERO;
-            if (cmd.getSpaceId() != null && total.compareTo(BigDecimal.ZERO) > 0) {
-                var storeOpt = storeRepository.findByStoreIdAndTenantId(storeId, tenantId);
-                if (storeOpt.isPresent() && Boolean.TRUE.equals(storeOpt.get().getFeeEnabled())
-                        && storeOpt.get().getDefaultFeeAmount() != null) {
-                    fee = storeOpt.get().getDefaultFeeAmount().max(BigDecimal.ZERO);
+            if (cmd.getSpaceId() != null) {
+                spaceRepository.findById(cmd.getSpaceId())
+                        .ifPresent(sp -> TenantContext.assertTenantAccess(sp.getTenantId()));
+                if (total.compareTo(BigDecimal.ZERO) > 0) {
+                    var storeOpt = storeRepository.findByStoreIdAndTenantId(storeId, tenantId);
+                    if (storeOpt.isPresent() && Boolean.TRUE.equals(storeOpt.get().getFeeEnabled())
+                            && storeOpt.get().getDefaultFeeAmount() != null) {
+                        fee = storeOpt.get().getDefaultFeeAmount().max(BigDecimal.ZERO);
+                    }
                 }
             }
             BigDecimal discount = total.subtract(discountedTotal).max(BigDecimal.ZERO);
@@ -229,6 +233,16 @@ public class BillingCheckoutAppService {
 
         if (order.getStatus() == BillingStatus.PAID) {
             throw new ServiceException("该账单已完成结算，不可重复支付");
+        }
+
+        // 严禁任何负金额拆分项绕过结算总额校验
+        for (CheckoutCommand.PaymentSplitItem item : rawSplits) {
+            if (item.getAmount() != null && item.getAmount().compareTo(BigDecimal.ZERO) < 0) {
+                throw new ServiceException(400, "支付渠道金额不能为负数");
+            }
+            if (item.getTimeCardDeductCount() != null && item.getTimeCardDeductCount() < 0) {
+                throw new ServiceException(400, "次卡抵扣次数不能为负数");
+            }
         }
 
         // 计算组合支付覆盖金额

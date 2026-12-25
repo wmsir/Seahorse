@@ -987,7 +987,7 @@
         <el-table
           :data="currentStoreStaffList"
           style="width: 100%; margin-top: 16px;"
-          :header-cell-style="{ background: '#f8fafc', color: '#475569', fontWeight: '600' }"
+          :header-cell-style="{ background: 'var(--fwpt-bg-surface-subtle)', color: 'var(--fwpt-text-secondary)', fontWeight: '600' }"
         >
           <el-table-column label="员工" min-width="150">
             <template #default="{ row }">
@@ -1185,6 +1185,7 @@
 </template>
 
 <script setup lang="ts">
+import { getPublicWebOrigin } from '../utils/systemConfig'
 import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
 import {
   useSystemDataStore,
@@ -1783,7 +1784,7 @@ const renderPosterCanvas = async () => {
   // 生成真实可用二维码
   try {
     const basePrefix = (import.meta.env.BASE_URL || '/').replace(/\/$/, '')
-    const qrUrl = `${window.location.origin}${basePrefix}/regulations?id=${encodeURIComponent(reg.id)}`
+    const qrUrl = `${getPublicWebOrigin()}${basePrefix}/regulations?id=${encodeURIComponent(reg.id)}`
     const qrDataUrl = await QRCode.toDataURL(qrUrl, { margin: 1, width: 110 })
     const img = new Image()
     img.src = qrDataUrl
@@ -1868,7 +1869,7 @@ const handleCopyNoticeText = (reg?: RegulationEntity | null) => {
 ${kps}
 
 ${reg.requireSignature ? '⚠️【特别提醒】：本制度要求全员完成在线手写电子签名，请大家在入职/今日下班前登录海马工作台完成签字确认备查。' : ''}
-制度详情与签署入口：${window.location.origin}${basePrefix}/regulations
+制度详情与签署入口：${getPublicWebOrigin()}${basePrefix}/regulations
 请大家严格遵照执行，树立专业标准服务形象！`
 
   navigator.clipboard.writeText(text).then(() => {

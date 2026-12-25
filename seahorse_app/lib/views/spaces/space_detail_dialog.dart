@@ -54,8 +54,10 @@ class _SpaceDetailDialogState extends State<SpaceDetailDialog> {
           final detail = (raw is Map && raw.containsKey('data')) ? raw['data'] : raw;
           if (detail is Map && detail['lineItems'] is List) {
             final rawList = detail['lineItems'] as List;
-            loadedItems = rawList.map((it) {
-              final m = Map<String, dynamic>.from(it as Map);
+            loadedItems = rawList
+                .map((it) => Map<String, dynamic>.from(it as Map))
+                .where((m) => (m['status']?.toString() ?? 'ACTIVE').toUpperCase() != 'CANCELLED')
+                .map((m) {
               return OrderLineItem(
                 id: int.tryParse(m['productId']?.toString() ?? '0') ?? 9999,
                 title: m['productName']?.toString() ?? '${space.spaceName} 消费项',
@@ -89,9 +91,10 @@ class _SpaceDetailDialogState extends State<SpaceDetailDialog> {
       return;
     }
 
+    final hostContext = Navigator.of(context).context;
     Navigator.pop(context);
     showDialog(
-      context: context,
+      context: hostContext,
       builder: (_) => const CheckoutDialog(),
     );
   }
@@ -224,16 +227,17 @@ class _SpaceDetailDialogState extends State<SpaceDetailDialog> {
                         onPressed: _isLoadingCheckout
                             ? null
                             : () async {
+                                final hostContext = Navigator.of(context).context;
+                                final storeId = store.currentStoreId;
                                 Navigator.pop(context);
                                 final res = await showModalBottomSheet<bool>(
-                                  context: context,
+                                  context: hostContext,
                                   isScrollControlled: true,
                                   backgroundColor: Colors.transparent,
                                   builder: (_) => AppendItemSheet(space: space),
                                 );
-                                if (res == true && context.mounted) {
-                                  final storeId = context.read<StoreProvider>().currentStoreId;
-                                  context.read<SpaceProvider>().loadSpaces(storeId);
+                                if (res == true && hostContext.mounted) {
+                                  spaceProv.loadSpaces(storeId);
                                 }
                               },
                       ),
@@ -292,10 +296,14 @@ class _SpaceDetailDialogState extends State<SpaceDetailDialog> {
                         ? null
                         : () async {
                             setState(() => _isCleaning = true);
-                            await spaceProv.cleanAndResetSpace(store.currentStoreId, space.id);
-                            if (context.mounted) {
+                            final ok = await spaceProv.cleanAndResetSpace(store.currentStoreId, space.id);
+                            if (!mounted) return;
+                            if (ok) {
                               Navigator.pop(context);
                               AppFeedback.success(context, '【${space.spaceName}】已打扫完毕，恢复空闲可接客');
+                            } else {
+                              setState(() => _isCleaning = false);
+                              AppFeedback.error(context, '清台复位失败，请确认账单已结清后重试');
                             }
                           },
                   ),
@@ -314,15 +322,17 @@ class _SpaceDetailDialogState extends State<SpaceDetailDialog> {
                         label: const Text('一键开台'),
                         style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
                         onPressed: () {
+                          final hostContext = Navigator.of(context).context;
+                          final storeId = store.currentStoreId;
                           Navigator.pop(context);
                           showModalBottomSheet(
-                            context: context,
+                            context: hostContext,
                             isScrollControlled: true,
                             backgroundColor: Colors.transparent,
                             builder: (_) => OpenSpaceSheet(space: space),
                           ).then((val) {
                             if (val == true) {
-                              spaceProv.loadSpaces(store.currentStoreId);
+                              spaceProv.loadSpaces(storeId);
                             }
                           });
                         },
@@ -334,8 +344,10 @@ class _SpaceDetailDialogState extends State<SpaceDetailDialog> {
                         icon: const Icon(Icons.calendar_month, size: 17),
                         label: const Text('接入预约'),
                         onPressed: () {
+                          final hostContext = Navigator.of(context).context;
+                          final storeId = store.currentStoreId;
                           Navigator.pop(context);
-                          _showAssignAppointmentDialog(context, space, store.currentStoreId);
+                          _showAssignAppointmentDialog(hostContext, space, storeId);
                         },
                       ),
                     ),

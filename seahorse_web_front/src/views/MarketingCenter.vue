@@ -1290,6 +1290,7 @@
 </template>
 
 <script setup lang="ts">
+import { getPublicWebOrigin } from '../utils/systemConfig'
 import { ref, computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox, ElNotification } from 'element-plus'
@@ -1621,7 +1622,7 @@ const handleShareCampaign = async (row: any) => {
     highlight = '会员日 · 双倍积分'
   }
 
-  const shareUrl = `${window.location.origin}/marketing/join?campaignId=${row.id}&tenant=${localStorage.getItem('seahorse_tenant_id') || 'tenant_1'}`
+  const shareUrl = `${getPublicWebOrigin()}/marketing/join?campaignId=${row.id}&tenant=${localStorage.getItem('seahorse_tenant_id') || 'tenant_1'}`
 
   posterForm.value = {
     theme: 'red_gold',

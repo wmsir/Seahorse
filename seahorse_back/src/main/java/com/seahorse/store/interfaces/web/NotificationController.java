@@ -23,11 +23,46 @@ public class NotificationController {
 
     private final ChannelNotificationAppService notificationAppService;
 
-    @Operation(summary = "获取全渠道推送与公众号对接配置")
+    @Operation(summary = "获取全渠道推送与公众号对接配置（自动脱敏密钥）")
     @GetMapping("/config")
     public ApiResponse<NotificationConfig> getConfig() {
         TenantContext.assertTenantAdmin();
-        return ApiResponse.success("获取配置成功", notificationAppService.getConfig());
+        NotificationConfig cfg = notificationAppService.getConfig();
+        NotificationConfig safe = NotificationConfig.builder()
+                .id(cfg.getId())
+                .tenantId(cfg.getTenantId())
+                .wechatEnabled(cfg.getWechatEnabled())
+                .wechatAppId(cfg.getWechatAppId())
+                .wechatAppSecret(cfg.getWechatAppSecret() != null && !cfg.getWechatAppSecret().isEmpty() ? "******" : "")
+                .wechatToken(cfg.getWechatToken())
+                .wechatAesKey(cfg.getWechatAesKey() != null && !cfg.getWechatAesKey().isEmpty() ? "******" : "")
+                .wechatQrCodeUrl(cfg.getWechatQrCodeUrl())
+                .wechatConsumeTemplateId(cfg.getWechatConsumeTemplateId())
+                .wechatRechargeTemplateId(cfg.getWechatRechargeTemplateId())
+                .wechatMarketingTemplateId(cfg.getWechatMarketingTemplateId())
+                .alipayEnabled(cfg.getAlipayEnabled())
+                .alipayAppId(cfg.getAlipayAppId())
+                .alipayPrivateKey(cfg.getAlipayPrivateKey() != null && !cfg.getAlipayPrivateKey().isEmpty() ? "******" : "")
+                .alipayPublicKey(cfg.getAlipayPublicKey())
+                .alipayQrCodeUrl(cfg.getAlipayQrCodeUrl())
+                .alipayConsumeTemplateId(cfg.getAlipayConsumeTemplateId())
+                .alipayMarketingTemplateId(cfg.getAlipayMarketingTemplateId())
+                .mockPushEnabled(cfg.getMockPushEnabled())
+                .autoPushOnCheckout(cfg.getAutoPushOnCheckout())
+                .autoPushOnRecharge(cfg.getAutoPushOnRecharge())
+                .autoPushOnMarketing(cfg.getAutoPushOnMarketing())
+                .voiceBroadcastRepeatCount(cfg.getVoiceBroadcastRepeatCount())
+                .build();
+        return ApiResponse.success("获取配置成功", safe);
+    }
+
+    @Operation(summary = "获取门店语音播报频次配置（全员只读，无敏感密钥）")
+    @GetMapping("/voice-config")
+    public ApiResponse<Map<String, Object>> getVoiceConfig() {
+        TenantContext.assertStaffOperator();
+        NotificationConfig cfg = notificationAppService.getConfig();
+        int repeat = cfg.getVoiceBroadcastRepeatCount() != null ? Math.max(1, Math.min(5, cfg.getVoiceBroadcastRepeatCount())) : 2;
+        return ApiResponse.success("获取语音配置成功", Map.of("voiceBroadcastRepeatCount", repeat));
     }
 
     @Operation(summary = "保存/更新全渠道推送配置")

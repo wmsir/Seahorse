@@ -32,9 +32,27 @@ App({
     scannedCode: null,
     pendingProduct: null
   },
-  onLaunch() {
+
+  applyStoreContext(ctx) {
+    if (!ctx) return
+    if (ctx.storeId && String(ctx.storeId).trim()) {
+      this.globalData.storeId = String(ctx.storeId).trim()
+      try { wx.setStorageSync('seahorse_mp_store_id', this.globalData.storeId) } catch (e) {}
+    }
+    if (ctx.tenantId && String(ctx.tenantId).trim()) {
+      this.globalData.tenantId = String(ctx.tenantId).trim()
+      try { wx.setStorageSync('seahorse_mp_tenant_id', this.globalData.tenantId) } catch (e) {}
+    }
+  },
+
+  onLaunch(options) {
     this.globalData.baseUrl = resolveBaseUrl()
     try {
+      const savedStoreId = wx.getStorageSync('seahorse_mp_store_id')
+      const savedTenantId = wx.getStorageSync('seahorse_mp_tenant_id')
+      if (savedStoreId) this.globalData.storeId = String(savedStoreId)
+      if (savedTenantId) this.globalData.tenantId = String(savedTenantId)
+
       const savedToken = wx.getStorageSync('seahorse_member_token')
       const savedMemberId = wx.getStorageSync('seahorse_member_id')
       const savedMemberInfo = wx.getStorageSync('seahorse_member_info')
@@ -44,6 +62,21 @@ App({
         this.globalData.memberInfo = savedMemberInfo
       }
     } catch (e) {}
+
+    if (options && options.query) {
+      const q = options.query
+      this.applyStoreContext({ storeId: q.storeId, tenantId: q.tenantId })
+      if (q.spaceId || q.spaceCode) {
+        const parts = []
+        if (q.storeId) parts.push(`storeId=${encodeURIComponent(q.storeId)}`)
+        if (q.tenantId) parts.push(`tenantId=${encodeURIComponent(q.tenantId)}`)
+        if (q.spaceId) parts.push(`spaceId=${encodeURIComponent(q.spaceId)}`)
+        if (q.spaceCode) parts.push(`spaceCode=${encodeURIComponent(q.spaceCode)}`)
+        this.globalData.scannedCode = `?${parts.join('&')}`
+      } else if (q.scene) {
+        this.globalData.scannedCode = decodeURIComponent(q.scene)
+      }
+    }
     console.log('海马智慧门店顾客端小程序启动 - 记住每位好客。')
   }
 })

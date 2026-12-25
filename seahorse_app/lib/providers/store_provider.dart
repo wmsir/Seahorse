@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../core/storage/local_storage.dart';
 import '../models/store_model.dart';
+import '../services/leave_service.dart';
 import '../services/notification_poll_service.dart';
 import '../services/store_service.dart';
 import 'space_provider.dart';
@@ -66,6 +67,12 @@ class StoreProvider extends ChangeNotifier {
     notifyListeners();
 
     if (context != null) {
+      try {
+        context.read<CashierProvider>().clearCart();
+      } catch (_) {}
+      try {
+        context.read<SpaceProvider>().clearFilters();
+      } catch (_) {}
       reloadAllProviders(context);
     }
   }
@@ -106,5 +113,35 @@ class StoreProvider extends ChangeNotifier {
   void exitDelegation() {
     _currentStore = null;
     notifyListeners();
+  }
+
+  /// 登出/切账号时彻底清空当前门店缓存
+  void reset() {
+    _stores = [];
+    _currentStore = null;
+    _isLoading = false;
+    notifyListeners();
+  }
+
+  /// 统一清理全应用业务 Provider 与轮询/缓存状态（防跨账号/跨租户数据串味）
+  static void resetAllSessionState(BuildContext? context) {
+    NotificationPollService().stopPolling();
+    LeaveService.clearLocalCache();
+    if (context == null) return;
+    try {
+      context.read<StoreProvider>().reset();
+    } catch (_) {}
+    try {
+      context.read<SpaceProvider>().reset();
+    } catch (_) {}
+    try {
+      context.read<CashierProvider>().reset();
+    } catch (_) {}
+    try {
+      context.read<MemberProvider>().reset();
+    } catch (_) {}
+    try {
+      context.read<AppointmentProvider>().reset();
+    } catch (_) {}
   }
 }

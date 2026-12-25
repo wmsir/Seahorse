@@ -78,6 +78,7 @@ public class AttendanceRecordController {
     @Operation(summary = "获取考勤打卡对接配置")
     @GetMapping("/config")
     public ApiResponse<SyncConfigDTO> getAttendanceConfig() {
+        TenantContext.assertTenantAdmin();
         String tenantId = resolveTenantId();
         SyncConfigDTO config = configStore.computeIfAbsent(tenantId, k -> new SyncConfigDTO());
         return ApiResponse.success(config);
@@ -86,6 +87,7 @@ public class AttendanceRecordController {
     @Operation(summary = "保存考勤打卡对接配置")
     @PostMapping("/config")
     public ApiResponse<SyncConfigDTO> saveAttendanceConfig(@RequestBody SyncConfigDTO dto) {
+        TenantContext.assertTenantAdmin();
         String tenantId = resolveTenantId();
         configStore.put(tenantId, dto);
         return ApiResponse.success("考勤对接配置保存成功", dto);
@@ -95,6 +97,7 @@ public class AttendanceRecordController {
     @PostMapping("/sync")
     @Transactional(rollbackFor = Exception.class)
     public ApiResponse<Map<String, Object>> syncAttendanceData(@RequestParam(required = false) String platform) {
+        TenantContext.assertTenantAdmin();
         String tenantId = resolveTenantId();
         String storeId = TenantContext.getStoreId();
 
@@ -123,16 +126,19 @@ public class AttendanceRecordController {
 
     @Operation(summary = "查询考勤打卡流水记录")
     @GetMapping("/records")
-    @Transactional(rollbackFor = Exception.class)
+    @Transactional(readOnly = true)
     public ApiResponse<List<AttendanceRecordDTO>> getAttendanceRecords(
             @RequestParam(required = false) String date,
             @RequestParam(required = false) String status,
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) String storeId) {
+        TenantContext.assertStaffOperator();
         String tenantId = resolveTenantId();
         String curStoreId = (storeId != null && !storeId.trim().isEmpty()) ? storeId.trim() : TenantContext.getStoreId();
 
-        List<AttendanceRecord> entities = loadOrSeedRecords(tenantId, curStoreId, "WECHAT_WORK");
+        List<AttendanceRecord> entities = (curStoreId != null && !curStoreId.trim().isEmpty())
+                ? attendanceRecordRepository.findByTenantIdAndStoreIdOrderByWorkDateDescIdDesc(tenantId, curStoreId.trim())
+                : attendanceRecordRepository.findByTenantIdOrderByWorkDateDescIdDesc(tenantId);
 
         List<AttendanceRecordDTO> filtered = entities.stream()
                 .map(this::toDto)
@@ -226,14 +232,17 @@ public class AttendanceRecordController {
 
     @Operation(summary = "获取当前用户今日打卡状态")
     @GetMapping("/my-today")
-    @Transactional(rollbackFor = Exception.class)
+    @Transactional(readOnly = true)
     public ApiResponse<AttendanceRecordDTO> getMyTodayAttendance(
             @RequestParam(required = false) String phone,
             @RequestParam(required = false) String staffName) {
+        TenantContext.assertStaffOperator();
         String tenantId = resolveTenantId();
         String storeId = TenantContext.getStoreId();
 
-        List<AttendanceRecord> list = loadOrSeedRecords(tenantId, storeId, "APP_MOBILE");
+        List<AttendanceRecord> list = (storeId != null && !storeId.trim().isEmpty())
+                ? attendanceRecordRepository.findByTenantIdAndStoreIdOrderByWorkDateDescIdDesc(tenantId, storeId.trim())
+                : attendanceRecordRepository.findByTenantIdOrderByWorkDateDescIdDesc(tenantId);
         String today = LocalDate.now().toString();
 
         AttendanceRecordDTO record = list.stream()

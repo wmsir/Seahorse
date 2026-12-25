@@ -153,7 +153,9 @@
 import { ref, onMounted } from 'vue'
 import {
   getVendorPermissionsApi,
-  updateVendorRolePermissionApi
+  updateVendorRolePermissionApi,
+  getAuditPolicyApi,
+  saveAuditPolicyApi
 } from '@/api'
 import { ElMessage } from 'element-plus'
 import {
@@ -287,7 +289,22 @@ const globalAuditPolicy = ref<AuditPolicy>({
   recordEvents: ['LOGIN', 'PASSWORD', 'PHONE', 'PROFILE', 'SECURITY_LOCK', 'POLICY_CHANGE']
 })
 
-const loadGlobalAuditPolicy = () => {
+const loadGlobalAuditPolicy = async () => {
+  try {
+    const serverPolicy: any = await getAuditPolicyApi()
+    if (serverPolicy && typeof serverPolicy === 'object') {
+      globalAuditPolicy.value = {
+        ...globalAuditPolicy.value,
+        enabled: serverPolicy.enabled !== undefined ? Boolean(serverPolicy.enabled) : globalAuditPolicy.value.enabled,
+        minTier: serverPolicy.minTier || globalAuditPolicy.value.minTier,
+        recordEvents: Array.isArray(serverPolicy.recordEvents) ? serverPolicy.recordEvents : globalAuditPolicy.value.recordEvents
+      }
+      localStorage.setItem(GLOBAL_AUDIT_POLICY_KEY, JSON.stringify(globalAuditPolicy.value))
+      return
+    }
+  } catch (e) {
+    console.warn('loadGlobalAuditPolicy fallback to local cache:', e)
+  }
   try {
     const raw = localStorage.getItem(GLOBAL_AUDIT_POLICY_KEY)
     if (raw) {
@@ -298,13 +315,22 @@ const loadGlobalAuditPolicy = () => {
   }
 }
 
-const saveGlobalAuditPolicy = () => {
+const saveGlobalAuditPolicy = async () => {
   savingGlobalPolicy.value = true
   try {
+    await saveAuditPolicyApi({
+      enabled: globalAuditPolicy.value.enabled,
+      minTier: globalAuditPolicy.value.minTier,
+      recordEvents: globalAuditPolicy.value.recordEvents,
+      recordLogins: globalAuditPolicy.value.recordEvents.includes('LOGIN'),
+      recordOperations: globalAuditPolicy.value.recordEvents.some(ev => ev !== 'LOGIN')
+    })
     localStorage.setItem(GLOBAL_AUDIT_POLICY_KEY, JSON.stringify(globalAuditPolicy.value))
-    ElMessage.success('🎉 全平台租户安全审计日志记录全局策略已成功保存生效！租户端将严格遵从该规则且无权查阅修改。')
+    ElMessage.success('🎉 全平台租户安全审计日志记录全局策略已成功保存并下发生效！')
   } catch (e: any) {
-    ElMessage.error(e.message || '保存失败')
+    if (!e?._handledByInterceptor) {
+      ElMessage.error(e?.friendlyMessage || e?.message || '保存全局审计策略失败')
+    }
   } finally {
     savingGlobalPolicy.value = false
   }

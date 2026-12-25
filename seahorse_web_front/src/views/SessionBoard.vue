@@ -631,6 +631,7 @@ const handleConfirmOpen = async () => {
 
 const openSessionDrawer = async (sessionId: number, space: any) => {
   activeSession.value = space
+  sessionDetail.value = null
   drawerVisible.value = true
   try {
     sessionDetail.value = await getSessionDetailApi(sessionId)
@@ -715,14 +716,14 @@ const handleResetSpace = async (spaceId: number) => {
     return
   }
   try {
-    try {
-      await resetSpaceApi(spaceId)
-    } catch (err) {}
+    await resetSpaceApi(spaceId)
     systemData.resetSpace(spaceId)
     ElMessage.success('空间已成功复位为空闲状态')
     loadSpaces()
-  } catch (e) {
-    console.error(e)
+  } catch (e: any) {
+    if (!e?._handledByInterceptor) {
+      ElMessage.error(e?.friendlyMessage || e?.message || '清台复位失败，请确认账单已结清')
+    }
   }
 }
 

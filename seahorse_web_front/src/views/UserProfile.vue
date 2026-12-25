@@ -414,26 +414,20 @@ const editProfileForm = reactive({
 // ==============================================================================
 // 严格超级管理员权限判定：仅限平台超级管理员/系统开发维护人，租户商户（11位手机号/新租户/普通商户）严格不可见且不可配置策略
 const isSuperAdmin = computed(() => {
-  const role = profile.value?.role || localStorage.getItem('seahorse_role') || ''
-  const username = profile.value?.username || localStorage.getItem('seahorse_user') || ''
-  const phone = profile.value?.phone || ''
-  const isPhone = /^\d{11}$/.test(username) || /^\d{11}$/.test(phone)
+  const role = (profile.value?.role || localStorage.getItem('seahorse_role') || '').toUpperCase()
+  const username = (profile.value?.username || localStorage.getItem('seahorse_username') || localStorage.getItem('seahorse_user') || '').trim()
+  const isPhoneUsername = /^\d{11}$/.test(username)
 
-  // 手机号登录、新注册租户或普通商户绝对不是平台超级管理员
-  if (isPhone) return false
+  // 仅当登录账号本身为 11 位手机号或新注册租户时排除平台超管（不能因管理员绑定了联系手机号而被误判）
+  if (isPhoneUsername) return false
   if (localStorage.getItem('seahorse_is_new_tenant') === 'true') return false
-
-  const tenantId = profile.value?.tenantId || localStorage.getItem('seahorse_tenant_id') || ''
-  if (tenantId && tenantId !== 'PLATFORM' && tenantId !== 'T001') {
-    return false
-  }
 
   return (
     role === 'PLATFORM_DEVELOPER' ||
     role === 'PLATFORM_SUPER_ADMIN' ||
     role === 'PLATFORM_ADMIN' ||
-    username === 'admin' ||
-    username === 'root_ops'
+    username.toLowerCase() === 'admin' ||
+    username.toLowerCase() === 'root_ops'
   )
 })
 

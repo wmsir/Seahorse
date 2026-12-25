@@ -4835,7 +4835,7 @@ import { scanAudio } from '../utils/barcodeScanner'
 import { useStoreConfig } from '../stores/store'
 import { injectFootSpaMockData } from '../mock/mockFootSpaData'
 import { getSmsPackagesList } from '../utils/tenantQuotaService'
-import { resolveApiUrl, isPlatformAdminRole, isManagerOrAboveRole } from '../utils/systemConfig'
+import { resolveApiUrl, isPlatformAdminRole, isManagerOrAboveRole, getPublicWebOrigin } from '../utils/systemConfig'
 
 const route = useRoute()
 const systemData = useSystemDataStore()
@@ -5161,20 +5161,22 @@ const handleSaveAmapConfig = async () => {
   savingAmap.value = true
   const currentTenantId = localStorage.getItem('seahorse_tenant_id') || storeConfig.tenantId || 'T001'
   try {
-    // 1. 租户隔离存储：严格以各个租户自身配置为准
-    localStorage.setItem(`seahorse_amap_config_${currentTenantId}`, JSON.stringify(amapForm.value))
-
-    // 2. 超级管理员同步提交至后端配置中心作为参考底座
-    if (isSuperAdmin.value) {
-      await fetch(resolveApiUrl('/api/config/amap'), {
-        method: 'POST',
-        headers: buildAuthFetchHeaders({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify(amapForm.value),
-      })
+    // 1. 优先同步提交至后端配置中心（超级管理员/租户管理员均有权保存本租户考勤定位）
+    const resp = await fetch(resolveApiUrl('/api/config/amap'), {
+      method: 'POST',
+      headers: buildAuthFetchHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify(amapForm.value),
+    })
+    const text = await resp.text()
+    let data: any = null
+    try { data = text ? JSON.parse(text) : null } catch { data = null }
+    if (!resp.ok || (data && data.code && data.code !== 200)) {
+      throw new Error(data?.message || `保存失败（HTTP ${resp.status}）`)
     }
-    ElMessage.success('本门店考勤打卡基准与电子围栏保存成功！打卡校验已立即生效')
+    localStorage.setItem(`seahorse_amap_config_${currentTenantId}`, JSON.stringify(amapForm.value))
+    ElMessage.success('本门店考勤打卡基准与电子围栏已保存并同步生效！')
   } catch (e: any) {
-    ElMessage.success('本门店考勤打卡基准已成功保存生效！')
+    ElMessage.error(e?.message || '保存考勤定位配置失败，请检查网络连接后重试')
   } finally {
     savingAmap.value = false
   }
@@ -5190,8 +5192,10 @@ const handleTestAmapApiKey = async () => {
     const res = await fetch(resolveApiUrl(`/api/config/amap/test?key=${encodeURIComponent(amapForm.value.webApiKey)}`), {
       headers: buildAuthFetchHeaders()
     })
-    const data = await res.json()
-    if (data.code === 200) {
+    const text = await res.text()
+    let data: any = {}
+    try { data = text ? JSON.parse(text) : {} } catch { data = { code: res.status, message: `服务响应异常 (${res.status})` } }
+    if (res.ok && data.code === 200) {
       const platform = data.data?.platform || 'Web服务'
       const info = data.data?.info || '网络通讯正常'
       ElMessageBox.alert(
@@ -6577,7 +6581,7 @@ const buildApplyUrl = (post: any) => {
   const desc = encodeURIComponent(post.description || '')
   const req = encodeURIComponent(post.requirements || '')
 
-  return `${window.location.origin}/seahorse/job-apply?postId=${post.id}&tenantId=${tenantId}&store=${storeName}&addr=${storeAddr}&phone=${storePhone}&postName=${postName}&salary=${salary}&baseSalary=${baseSalary}&commRate=${commRate}&headcount=${headcount}&edu=${edu}&exp=${exp}&dept=${dept}&benefits=${benefits}&desc=${desc}&req=${req}`
+  return `${getPublicWebOrigin()}/seahorse/job-apply?postId=${post.id}&tenantId=${tenantId}&store=${storeName}&addr=${storeAddr}&phone=${storePhone}&postName=${postName}&salary=${salary}&baseSalary=${baseSalary}&commRate=${commRate}&headcount=${headcount}&edu=${edu}&exp=${exp}&dept=${dept}&benefits=${benefits}&desc=${desc}&req=${req}`
 }
 
 const currentShareUrl = computed(() => {
@@ -7050,7 +7054,7 @@ const currentRegisterUrl = computed(() => {
   if (!targetRegisterApplicant.value) return ''
   const applicant = targetRegisterApplicant.value
   const storeId = basicForm.value.storeId || storeConfig.currentStoreId || 'S001'
-  const origin = window.location.origin
+  const origin = getPublicWebOrigin()
   return `${origin}/seahorse/staff-register?storeId=${encodeURIComponent(storeId)}&phone=${encodeURIComponent(applicant.phone)}&realName=${encodeURIComponent(applicant.candidateName)}&post=${encodeURIComponent(applicant.postName)}&candidateId=${encodeURIComponent(applicant.id)}`
 })
 

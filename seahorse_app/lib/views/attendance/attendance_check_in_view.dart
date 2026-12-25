@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants/constants.dart';
+import '../../core/network/api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/app_feedback.dart';
 import '../../core/utils/chinese_date_utils.dart';
@@ -314,33 +315,47 @@ class _AttendanceCheckInViewState extends State<AttendanceCheckInView> {
           ],
         );
       },
-    ).whenComplete(noteCtrl.dispose);
+    ).whenComplete(() {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        noteCtrl.dispose();
+      });
+    });
   }
 
   Future<void> _executeSubmit({required String type, required String notes}) async {
     final auth = context.read<AuthProvider>();
     setState(() => _isSubmitting = true);
 
-    final loc = _currentLocation ?? await _locationService.getCurrentLocation();
-    final record = await _attendanceService.submitCheckIn(
-      staffName: auth.realName.isNotEmpty ? auth.realName : auth.username,
-      phone: auth.username,
-      postName: auth.role == 'STORE_MANAGER' ? '总店长' : '高级技师',
-      type: type,
-      latitude: loc.latitude,
-      longitude: loc.longitude,
-      locationName: loc.address,
-      distanceMeters: _distanceMeters,
-      notes: notes,
-    );
+    try {
+      final loc = _currentLocation ?? await _locationService.getCurrentLocation();
+      final record = await _attendanceService.submitCheckIn(
+        staffName: auth.realName.isNotEmpty ? auth.realName : auth.username,
+        phone: auth.username,
+        postName: auth.role == 'STORE_MANAGER' ? '总店长' : '高级技师',
+        type: type,
+        latitude: loc.latitude,
+        longitude: loc.longitude,
+        locationName: loc.address,
+        distanceMeters: _distanceMeters,
+        notes: notes,
+      );
 
-    if (mounted) {
-      setState(() {
-        _todayRecord = record;
-        _isSubmitting = false;
-      });
-      final actionLabel = type == 'CHECK_OUT' ? '下班打卡' : (type == 'FIELD_WORK' ? '外勤打卡' : '上班打卡');
-      AppFeedback.success(context, '$actionLabel 成功！已记录至考勤流水');
+      if (mounted) {
+        setState(() {
+          _todayRecord = record;
+        });
+        final actionLabel = type == 'CHECK_OUT' ? '下班打卡' : (type == 'FIELD_WORK' ? '外勤打卡' : '上班打卡');
+        AppFeedback.success(context, '$actionLabel 成功！已记录至考勤流水');
+        _loadTodayAttendance();
+      }
+    } catch (e) {
+      if (mounted) {
+        AppFeedback.error(context, '打卡失败：${ApiClient.resolveFriendlyError(e)}');
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isSubmitting = false);
+      }
     }
   }
 
@@ -469,16 +484,17 @@ class _AttendanceCheckInViewState extends State<AttendanceCheckInView> {
                       ),
                     ),
                   ),
-                  InkWell(
-                    onTap: _showSimulationDialog,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                      child: Text(
-                        '切换模式',
-                        style: TextStyle(fontSize: 11.5, color: isRealMode ? AppColors.primary : AppColors.warning, fontWeight: FontWeight.bold),
+                  if (isManager)
+                    InkWell(
+                      onTap: _showSimulationDialog,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                        child: Text(
+                          '切换模式',
+                          style: TextStyle(fontSize: 11.5, color: isRealMode ? AppColors.primary : AppColors.warning, fontWeight: FontWeight.bold),
+                        ),
                       ),
                     ),
-                  ),
                 ],
               ),
             ),
@@ -650,12 +666,16 @@ class _AttendanceCheckInViewState extends State<AttendanceCheckInView> {
                             children: [
                               Row(
                                 children: [
-                                  Text(
-                                    _locationService.storeName,
-                                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                                  Flexible(
+                                    child: Text(
+                                      _locationService.storeName,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: surface.textPrimary),
+                                    ),
                                   ),
                                   const SizedBox(width: 6),
-                                  Text('(半径500m)', style: const TextStyle(fontSize: 10, color: AppColors.textMuted)),
+                                  Text('(半径500m)', style: TextStyle(fontSize: 10, color: surface.textMuted)),
                                 ],
                               ),
                               const SizedBox(height: 2),
@@ -663,7 +683,7 @@ class _AttendanceCheckInViewState extends State<AttendanceCheckInView> {
                                 _isLocating
                                     ? '正在通过手机 GPS 卫星/基站探测当前物理位置...'
                                     : (_currentLocation?.address ?? '正在获取位置信息...'),
-                                style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+                                style: TextStyle(fontSize: 11, color: surface.textMuted),
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                               ),
@@ -674,6 +694,7 @@ class _AttendanceCheckInViewState extends State<AttendanceCheckInView> {
                           onPressed: () => _refreshLocation(forceRefresh: true),
                           style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
                           child: Row(
+                            mainAxisSize: MainAxisSize.min,
                             children: [
                               _isLocating
                                   ? const SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 1.5))
@@ -689,36 +710,47 @@ class _AttendanceCheckInViewState extends State<AttendanceCheckInView> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Row(
-                          children: [
-                            CircleAvatar(
-                              radius: 4,
-                              backgroundColor: isWithin ? Colors.green : Colors.amber.shade800,
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              isWithin
-                                  ? '已在有效考勤范围内 (偏差 ${_locationService.formatDistance(_distanceMeters)})'
-                                  : '超出考勤范围 (偏差 ${_locationService.formatDistance(_distanceMeters)} > 500米)',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: isWithin ? Colors.green.shade800 : Colors.amber.shade900,
+                        Expanded(
+                          child: Row(
+                            children: [
+                              CircleAvatar(
+                                radius: 4,
+                                backgroundColor: isWithin ? Colors.green : Colors.amber.shade800,
                               ),
-                            ),
-                          ],
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  isWithin
+                                      ? '已在有效考勤范围内 (偏差 ${_locationService.formatDistance(_distanceMeters)})'
+                                      : '超出考勤范围 (偏差 ${_locationService.formatDistance(_distanceMeters)} > 500米)',
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: isWithin
+                                        ? (isDark ? const Color(0xFF4ADE80) : Colors.green.shade800)
+                                        : (isDark ? const Color(0xFFFCD34D) : Colors.amber.shade900),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
+                        const SizedBox(width: 6),
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                           decoration: BoxDecoration(
-                            color: isWithin ? Colors.green.withOpacity(0.12) : Colors.orange.withOpacity(0.12),
+                            color: isWithin ? Colors.green.withOpacity(0.14) : Colors.orange.withOpacity(0.14),
                             borderRadius: BorderRadius.circular(4),
                           ),
                           child: Text(
                             isWithin ? '正常打卡' : '支持外勤打卡',
                             style: TextStyle(
                               fontSize: 10,
-                              color: isWithin ? Colors.green.shade800 : Colors.orange.shade900,
+                              color: isWithin
+                                  ? (isDark ? const Color(0xFF4ADE80) : Colors.green.shade800)
+                                  : (isDark ? const Color(0xFFFDBA74) : Colors.orange.shade900),
                               fontWeight: FontWeight.bold,
                             ),
                           ),
@@ -1015,9 +1047,9 @@ class _AttendanceCheckInViewState extends State<AttendanceCheckInView> {
                 return Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: surface.surface,
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: AppColors.border.withOpacity(0.6)),
+                    border: Border.all(color: surface.border),
                   ),
                   child: Row(
                     children: [
@@ -1053,6 +1085,7 @@ class _AttendanceCheckInViewState extends State<AttendanceCheckInView> {
     required String location,
     String? notes,
   }) {
+    final surface = context.appSurface;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1065,10 +1098,10 @@ class _AttendanceCheckInViewState extends State<AttendanceCheckInView> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+                  Text(title, style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: surface.textPrimary)),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                    decoration: BoxDecoration(color: statusColor.withOpacity(0.12), borderRadius: BorderRadius.circular(4)),
+                    decoration: BoxDecoration(color: statusColor.withOpacity(0.14), borderRadius: BorderRadius.circular(4)),
                     child: Text(status, style: TextStyle(color: statusColor, fontSize: 10, fontWeight: FontWeight.bold)),
                   ),
                 ],
@@ -1076,13 +1109,18 @@ class _AttendanceCheckInViewState extends State<AttendanceCheckInView> {
               const SizedBox(height: 2),
               Text(
                 '打卡时间: $time',
-                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: surface.textPrimary,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
               ),
               const SizedBox(height: 2),
-              Text(location, style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+              Text(location, style: TextStyle(fontSize: 11, color: surface.textSecondary)),
               if (notes != null && notes.isNotEmpty) ...[
                 const SizedBox(height: 2),
-                Text('备注: $notes', style: const TextStyle(fontSize: 10, color: Colors.blueGrey)),
+                Text('备注: $notes', style: TextStyle(fontSize: 10, color: surface.textMuted)),
               ],
             ],
           ),
@@ -1092,11 +1130,20 @@ class _AttendanceCheckInViewState extends State<AttendanceCheckInView> {
   }
 
   Widget _buildSummaryItem(String label, String value, Color color) {
+    final surface = context.appSurface;
     return Column(
       children: [
-        Text(label, style: const TextStyle(fontSize: 10, color: AppColors.textSecondary)),
+        Text(label, style: TextStyle(fontSize: 10, color: surface.textSecondary)),
         const SizedBox(height: 4),
-        Text(value, style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: color)),
+        Text(
+          value,
+          style: TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.bold,
+            color: color,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
       ],
     );
   }

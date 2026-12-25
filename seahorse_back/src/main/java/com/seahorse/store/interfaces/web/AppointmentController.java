@@ -84,6 +84,7 @@ public class AppointmentController {
             TenantContext.assertTenantAccess(tenantId);
         }
 
+        appointment.setId(null);
         appointment.setTenantId(tenantId);
         appointment.setStoreId(storeId);
         if (appointment.getAptNo() == null || appointment.getAptNo().trim().isEmpty()) {
@@ -102,9 +103,11 @@ public class AppointmentController {
 
     @Operation(summary = "顾客到店核销/接待入座开台 (预约与展位均变服务中)")
     @PostMapping("/{id}/check-in")
+    @org.springframework.transaction.annotation.Transactional(rollbackFor = Exception.class)
     public ApiResponse<Map<String, Object>> checkInAppointment(
             @PathVariable("id") Long id,
             @RequestBody(required = false) Map<String, Object> body) {
+        TenantContext.assertStaffOperator();
 
         Appointment apt = appointmentRepository.findById(id).orElse(null);
         if (apt == null && body != null && body.containsKey("aptNo")) {
@@ -114,7 +117,7 @@ public class AppointmentController {
             apt = appointmentRepository.findByAptNo("APT" + id).orElse(null);
         }
         if (apt == null) {
-            return ApiResponse.error(404, "未找到该预约记录");
+            throw new com.seahorse.store.common.ServiceException(404, "未找到该预约记录");
         }
         TenantContext.assertTenantAccess(apt.getTenantId());
 
@@ -131,6 +134,9 @@ public class AppointmentController {
         ServiceSpace targetSpace = null;
         if (targetSpaceId != null) {
             targetSpace = spaceRepository.findById(targetSpaceId).orElse(null);
+            if (targetSpace != null) {
+                TenantContext.assertTenantAccess(targetSpace.getTenantId());
+            }
         }
 
         if (targetSpace == null && apt.getSpaceCode() != null) {
@@ -150,16 +156,24 @@ public class AppointmentController {
         }
 
         if (targetSpace == null) {
-            return ApiResponse.error(400, "当前门店无可用展位/工位，请先在展位管理中配置");
+            throw new com.seahorse.store.common.ServiceException(400, "当前门店无可用展位/工位，请先在展位管理中配置");
         }
+        TenantContext.assertTenantAccess(targetSpace.getTenantId());
 
-        // 1. 若展位空闲或无关联有效会话，开启新履约会话
+        // 1. 若展位空闲或无关联有效会话，开启新履约会话（严禁强行覆盖已有在场客人的会话）
         ServiceSession session = null;
         if (targetSpace.getCurrentSessionId() != null) {
             session = sessionRepository.findById(targetSpace.getCurrentSessionId()).orElse(null);
         }
 
         if (session == null || session.getStatus() == SessionStatus.CLOSED || session.getStatus() == SessionStatus.SETTLED_WAIT_CLEAN) {
+            if (targetSpace.getStatus() == SpaceStatus.OCCUPIED && session != null
+                    && session.getStatus() != SessionStatus.CLOSED && session.getStatus() != SessionStatus.SETTLED_WAIT_CLEAN) {
+                throw new com.seahorse.store.common.ServiceException(409, "目标展位正在服务其他顾客，请更换空闲展位接待");
+            }
+            if (targetSpace.getStatus() == SpaceStatus.DIRTY || targetSpace.getStatus() == SpaceStatus.MAINTENANCE) {
+                throw new com.seahorse.store.common.ServiceException(409, "目标展位当前处于待清扫或维护状态，请先清台复位或更换展位");
+            }
             OpenSessionCommand cmd = OpenSessionCommand.builder()
                     .spaceId(targetSpace.getId())
                     .customerName(apt.getCustomerName())
@@ -167,15 +181,7 @@ public class AppointmentController {
                     .guestCount(apt.getPeopleCount() != null ? apt.getPeopleCount() : 1)
                     .notes((apt.getStaffName() != null ? apt.getStaffName() : "专职技师") + " | " + apt.getServiceName())
                     .build();
-            try {
-                session = sessionAppService.openSession(cmd);
-            } catch (Exception e) {
-                log.warn("sessionAppService.openSession fallback: {}", e.getMessage());
-                targetSpace.setStatus(SpaceStatus.IDLE);
-                targetSpace.setCurrentSessionId(null);
-                spaceRepository.save(targetSpace);
-                session = sessionAppService.openSession(cmd);
-            }
+            session = sessionAppService.openSession(cmd);
         }
 
         // 2. 会话状态确认为 SERVING，并附带项目预估金额
@@ -226,7 +232,13 @@ public class AppointmentController {
         TenantContext.assertTenantAccess(apt.getTenantId());
 
         if (newStatus != null && !newStatus.trim().isEmpty()) {
-            String upper = newStatus.toUpperCase();
+            String upper = newStatus.trim().toUpperCase();
+            if (!java.util.Set.of("PENDING", "CONFIRMED", "SERVING", "COMPLETED", "CANCELLED").contains(upper)) {
+                throw new com.seahorse.store.common.ServiceException(400, "不支持的预约状态: " + upper);
+            }
+            if ("CANCELLED".equalsIgnoreCase(apt.getStatus()) && "SERVING".equals(upper)) {
+                throw new com.seahorse.store.common.ServiceException(409, "已取消的预约不可直接转为服务中");
+            }
             apt.setStatus(upper);
             appointmentRepository.save(apt);
 

@@ -5,6 +5,10 @@ class AppointmentService {
   final ApiClient _client = ApiClient();
   final List<AppointmentModel> _localList = [];
 
+  void clearCache() {
+    _localList.clear();
+  }
+
   /// 获取真实预约排班列表 (100% 来源云端服务端数据库)
   Future<List<AppointmentModel>> getAppointments(String storeId, {String? date}) async {
     try {
@@ -65,7 +69,7 @@ class AppointmentService {
 
     try {
       final res = await _client.dio.post('/appointment/create', data: payload);
-      if (res.statusCode == 200 && res.data != null) {
+      if (ApiClient.isSuccess(res) && res.data != null) {
         final dynamic raw = res.data;
         final data = (raw is Map && raw.containsKey('data')) ? raw['data'] : raw;
         if (data is Map) {
@@ -75,11 +79,11 @@ class AppointmentService {
           return serverApt;
         }
       }
+      throw Exception(ApiClient.extractErrorMessage(res, fallback: '创建预约失败，请检查输入信息'));
     } catch (e) {
       print('AppointmentService createAppointment API error: $e');
       rethrow;
     }
-    return null;
   }
 
   /// 到店核销接待入座 (调用服务端原子事务，展位与预约均变服务中)
@@ -89,7 +93,7 @@ class AppointmentService {
         if (spaceId != null) 'spaceId': spaceId,
         if (aptNo != null && aptNo.isNotEmpty) 'aptNo': aptNo,
       });
-      return res.statusCode == 200;
+      return ApiClient.isSuccess(res);
     } catch (e) {
       print('AppointmentService checkInAppointment error: $e');
     }
@@ -107,7 +111,7 @@ class AppointmentService {
         'status': newStatus.code,
         'aptNo': aptNo ?? '',
       });
-      if (res.statusCode == 200) {
+      if (ApiClient.isSuccess(res)) {
         if (index != -1) {
           _localList[index].status = newStatus;
         }
@@ -123,7 +127,7 @@ class AppointmentService {
   Future<bool> deleteAppointment(int appointmentId) async {
     try {
       final res = await _client.dio.delete('/appointment/$appointmentId');
-      if (res.statusCode == 200) {
+      if (ApiClient.isSuccess(res)) {
         _localList.removeWhere((a) => a.id == appointmentId);
         return true;
       }

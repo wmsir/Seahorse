@@ -39,7 +39,15 @@ public class ChannelNotificationAppService {
     private final MemberRepository memberRepository;
     private final DualBalanceAccountRepository dualBalanceAccountRepository;
     private final ObjectMapper objectMapper = new ObjectMapper();
-    private final RestTemplate restTemplate = new RestTemplate();
+    private final RestTemplate restTemplate = createTimedRestTemplate();
+
+    private static RestTemplate createTimedRestTemplate() {
+        org.springframework.http.client.SimpleClientHttpRequestFactory factory =
+                new org.springframework.http.client.SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(8_000);
+        factory.setReadTimeout(12_000);
+        return new RestTemplate(factory);
+    }
 
     private static final DateTimeFormatter DATE_TIME_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
@@ -48,7 +56,12 @@ public class ChannelNotificationAppService {
      */
     @Transactional
     public NotificationConfig getConfig() {
-        String tenantId = getEffectiveTenantId();
+        return getConfigForTenant(getEffectiveTenantId());
+    }
+
+    @Transactional
+    public NotificationConfig getConfigForTenant(String rawTenantId) {
+        String tenantId = (rawTenantId != null && !rawTenantId.trim().isEmpty()) ? rawTenantId.trim() : getEffectiveTenantId();
         return configRepository.findByTenantId(tenantId).orElseGet(() -> {
             NotificationConfig defaultConfig = NotificationConfig.builder()
                     .tenantId(tenantId)
@@ -88,9 +101,13 @@ public class ChannelNotificationAppService {
 
         config.setWechatEnabled(input.getWechatEnabled());
         config.setWechatAppId(input.getWechatAppId());
-        config.setWechatAppSecret(input.getWechatAppSecret());
+        if (input.getWechatAppSecret() != null && !"******".equals(input.getWechatAppSecret())) {
+            config.setWechatAppSecret(input.getWechatAppSecret());
+        }
         config.setWechatToken(input.getWechatToken());
-        config.setWechatAesKey(input.getWechatAesKey());
+        if (input.getWechatAesKey() != null && !"******".equals(input.getWechatAesKey())) {
+            config.setWechatAesKey(input.getWechatAesKey());
+        }
         config.setWechatQrCodeUrl(input.getWechatQrCodeUrl());
         config.setWechatConsumeTemplateId(input.getWechatConsumeTemplateId());
         config.setWechatRechargeTemplateId(input.getWechatRechargeTemplateId());
@@ -98,7 +115,9 @@ public class ChannelNotificationAppService {
 
         config.setAlipayEnabled(input.getAlipayEnabled());
         config.setAlipayAppId(input.getAlipayAppId());
-        config.setAlipayPrivateKey(input.getAlipayPrivateKey());
+        if (input.getAlipayPrivateKey() != null && !"******".equals(input.getAlipayPrivateKey())) {
+            config.setAlipayPrivateKey(input.getAlipayPrivateKey());
+        }
         config.setAlipayPublicKey(input.getAlipayPublicKey());
         config.setAlipayQrCodeUrl(input.getAlipayQrCodeUrl());
         config.setAlipayConsumeTemplateId(input.getAlipayConsumeTemplateId());
@@ -120,7 +139,7 @@ public class ChannelNotificationAppService {
      */
     @Transactional
     public void sendConsumeNotification(BillingOrder order, List<PaymentRecord> paymentRecords, Member member) {
-        NotificationConfig config = getConfig();
+        NotificationConfig config = getConfigForTenant(order != null ? order.getTenantId() : null);
         if (!Boolean.TRUE.equals(config.getAutoPushOnCheckout())) {
             log.info("【消息推送】租户已关闭结账自动推送消费动账通知, orderNo={}", order.getOrderNo());
             return;
@@ -378,6 +397,9 @@ public class ChannelNotificationAppService {
      */
     @Transactional
     public Map<String, Object> simulateFollow(String phone, String channel) {
+        if (phone == null || phone.trim().isEmpty()) {
+            throw new com.seahorse.store.common.ServiceException(400, "手机号不能为空");
+        }
         String tenantId = getEffectiveTenantId();
         Member member = memberRepository.findByTenantIdAndPhone(tenantId, phone.trim()).orElse(null);
         if (member == null) {

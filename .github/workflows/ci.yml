@@ -19,9 +19,15 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
           cache: maven
-      - name: Compile and Test with Maven
+      - name: Compile, Test and Package with Maven
         working-directory: seahorse_back
-        run: mvn -B test
+        run: mvn -B package
+      - name: Upload backend jar artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: seahorse-back-jar
+          path: seahorse_back/target/seahorse-store-*.jar
+          if-no-files-found: error
 
   frontend-check:
     name: Web Frontend (Vue 3 + TypeScript + Vite)

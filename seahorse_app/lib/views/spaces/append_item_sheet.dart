@@ -966,6 +966,8 @@ class _AppendItemSheetState extends State<AppendItemSheet> {
                       : (hasSelection
                           ? '确认追加 ($_totalSelectedCount件 · +¥${_addedTotal.toStringAsFixed(2)})'
                           : '请选择追加项目'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
                 ),
                 onPressed: (_isSubmitting || !hasSelection) ? null : _submitAppend,
@@ -1031,15 +1033,15 @@ class _AppendItemSheetState extends State<AppendItemSheet> {
                         runSpacing: 8,
                         children: _quickModifiers.map((tag) {
                           return Chip(
-                            label: Text(tag, style: const TextStyle(fontSize: 12)),
-                            deleteIcon: const Icon(Icons.close, size: 14),
+                            label: Text(tag, style: TextStyle(fontSize: 12, color: surface.textPrimary)),
+                            deleteIcon: Icon(Icons.close, size: 14, color: surface.textSecondary),
                             onDeleted: () {
                               setSheetState(() {
                                 _quickModifiers.remove(tag);
                               });
                               setState(() {});
                             },
-                            backgroundColor: Colors.grey.shade100,
+                            backgroundColor: surface.surfaceMuted,
                           );
                         }).toList(),
                       ),

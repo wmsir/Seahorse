@@ -22,3 +22,9 @@ logging:
   level:
     com.seahorse.store: INFO
     org.springframework.web: WARN
+
+seahorse:
+  security:
+    jwt-secret: test-only-high-entropy-ephemeral-signing-key-9f3a8c2e7b4d1065a9c8e7f6b5a4d3c2
+  pay:
+    mock-enabled: true

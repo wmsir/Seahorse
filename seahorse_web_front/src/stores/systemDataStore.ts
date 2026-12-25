@@ -3061,7 +3061,7 @@ export const useSystemDataStore = defineStore('systemDataStore', () => {
     const json = await resp.json().catch(() => ({}))
     if (!resp.ok) {
       throw new Error(
-        json?.message || '当前账号非全平台超管令牌，请前往 https://fwpt.cn/admin.html 统一回复用户工单'
+        json?.message || '当前账号无全平台工单回复权限，请使用已授权的平台管理员账号登录'
       )
     }
     if (target) {

@@ -42,8 +42,14 @@ class _OpenSpaceSheetState extends State<OpenSpaceSheet> {
 
   Future<void> _loadRealData() async {
     final curStoreId = widget.space.storeId;
-    final staff = await _staffService.getStaffList(storeId: curStoreId);
-    final products = await _cashierService.getProducts(storeId: curStoreId);
+    List<StaffModel> staff = [];
+    List<ProductModel> products = [];
+    try {
+      staff = await _staffService.getStaffList(storeId: curStoreId);
+    } catch (_) {}
+    try {
+      products = await _cashierService.getProducts(storeId: curStoreId);
+    } catch (_) {}
     if (mounted) {
       setState(() {
         _staffList = staff;
@@ -341,28 +347,33 @@ class _OpenSpaceSheetState extends State<OpenSpaceSheet> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Row(
-                      children: [
-                        const Text('同行到店人数：', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                        if (widget.space.capacity > 0 && _peopleCount > widget.space.capacity)
-                          Container(
-                            margin: const EdgeInsets.only(left: 6),
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: Colors.amber.shade50,
-                              borderRadius: BorderRadius.circular(4),
-                              border: Border.all(color: Colors.amber.shade300),
+                    Expanded(
+                      child: Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 6,
+                        runSpacing: 4,
+                        children: [
+                          Text('同行到店人数：', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: surface.textPrimary)),
+                          if (widget.space.capacity > 0 && _peopleCount > widget.space.capacity)
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: Colors.amber.withOpacity(0.16),
+                                borderRadius: BorderRadius.circular(4),
+                                border: Border.all(color: Colors.amber.withOpacity(0.5)),
+                              ),
+                              child: Text(
+                                '超额定${widget.space.capacity}人(已加座)',
+                                style: const TextStyle(fontSize: 10, color: Color(0xFFD97706), fontWeight: FontWeight.w600),
+                              ),
                             ),
-                            child: Text(
-                              '超额定${widget.space.capacity}人(已加座)',
-                              style: TextStyle(fontSize: 10, color: Colors.amber.shade900),
-                            ),
-                          ),
-                      ],
+                        ],
+                      ),
                     ),
+                    const SizedBox(width: 8),
                     Container(
                       decoration: BoxDecoration(
-                        border: Border.all(color: Colors.grey.shade300),
+                        border: Border.all(color: surface.border),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Row(

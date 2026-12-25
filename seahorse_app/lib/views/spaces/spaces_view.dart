@@ -231,19 +231,29 @@ class _SpacesViewState extends State<SpacesView> {
                       itemBuilder: (_, __) => const AppSkeletonCard(height: 132),
                     )
                   : visibleSpaces.isEmpty
-                      ? EmptyState(
-                          title: '暂无符合条件的${store.spaceAlias}',
-                          subtitle: hasActiveFilters ? '可一键重置筛选条件查看全部房态' : '门店尚未配置工位，请在后台完成空间初始化',
-                          icon: Icons.meeting_room_outlined,
-                          actionLabel: hasActiveFilters ? '重置筛选条件' : null,
-                          onAction: hasActiveFilters
-                              ? () {
-                                  _searchCtrl.clear();
-                                  setState(() => _searchQuery = '');
-                                  spaceProv.setStatus(null);
-                                  spaceProv.setZone('ALL');
-                                }
-                              : null,
+                      ? RefreshIndicator(
+                          onRefresh: () => spaceProv.loadSpaces(store.currentStoreId),
+                          color: AppColors.primary,
+                          child: ListView(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            padding: const EdgeInsets.symmetric(vertical: 48),
+                            children: [
+                              EmptyState(
+                                title: '暂无符合条件的${store.spaceAlias}',
+                                subtitle: hasActiveFilters ? '可一键重置筛选条件查看全部房态' : '门店尚未配置工位，请在后台完成空间初始化',
+                                icon: Icons.meeting_room_outlined,
+                                actionLabel: hasActiveFilters ? '重置筛选条件' : null,
+                                onAction: hasActiveFilters
+                                    ? () {
+                                        _searchCtrl.clear();
+                                        setState(() => _searchQuery = '');
+                                        spaceProv.setStatus(null);
+                                        spaceProv.setZone('ALL');
+                                      }
+                                    : null,
+                              ),
+                            ],
+                          ),
                         )
                       : RefreshIndicator(
                           onRefresh: () => spaceProv.loadSpaces(store.currentStoreId),

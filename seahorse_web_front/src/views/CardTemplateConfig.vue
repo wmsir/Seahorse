@@ -923,37 +923,31 @@ const handleSave = async () => {
       serviceSkuName: payload.serviceSkuName || '',
       notes: payload.notes || ''
     }
-    let savedServer: any = null
-    try {
-      const res: any = await saveCardTemplateApi(serverPayload)
-      savedServer = res?.id ? res : (res?.data || null)
-    } catch (e) {
-      console.warn('saveCardTemplateApi failed, falling back to local store', e)
+    const res: any = await saveCardTemplateApi(serverPayload)
+    const savedServer: any = res?.id ? res : (res?.data || null)
+    if (!savedServer?.id) {
+      throw new Error(res?.message || '保存会员卡项未返回有效记录ID')
     }
 
-    if (savedServer?.id) {
-      const merged: CardTemplateEntity = {
-        ...payload,
-        id: Number(savedServer.id),
-        themeColor: payload.themeColor || inferThemeColor(payload.cardType),
-        status: savedServer.status || payload.status || 'ACTIVE'
-      }
-      const idx = systemData.cardTemplates.findIndex(c => c.id === merged.id || (isEdit.value && c.id === payload.id))
-      if (idx !== -1) {
-        systemData.cardTemplates[idx] = merged
-      } else {
-        systemData.cardTemplates.unshift(merged)
-      }
-      persistLocalCardCache()
-      ElMessage.success(isEdit.value ? '会员卡项更新成功并已同步云端！' : '新会员卡项创建成功并已同步云端！')
-    } else if (isEdit.value && payload.id) {
-      systemData.updateCardTemplate(payload.id, payload)
-      ElMessage.success('会员卡项更新成功！')
-    } else {
-      systemData.addCardTemplate(payload)
-      ElMessage.success('新会员卡项创建成功，已生效上线！')
+    const merged: CardTemplateEntity = {
+      ...payload,
+      id: Number(savedServer.id),
+      themeColor: payload.themeColor || inferThemeColor(payload.cardType),
+      status: savedServer.status || payload.status || 'ACTIVE'
     }
+    const idx = systemData.cardTemplates.findIndex(c => c.id === merged.id || (isEdit.value && c.id === payload.id))
+    if (idx !== -1) {
+      systemData.cardTemplates[idx] = merged
+    } else {
+      systemData.cardTemplates.unshift(merged)
+    }
+    persistLocalCardCache()
+    ElMessage.success(isEdit.value ? '会员卡项更新成功并已同步云端！' : '新会员卡项创建成功并已同步云端！')
     dialogVisible.value = false
+  } catch (e: any) {
+    if (!e?._handledByInterceptor) {
+      ElMessage.error(e?.friendlyMessage || e?.message || '保存会员卡项失败，请检查网络连接后重试')
+    }
   } finally {
     saving.value = false
   }
@@ -969,19 +963,21 @@ const handleDelete = (row: CardTemplateEntity) => {
       type: 'warning'
     }
   ).then(async () => {
-    if (row.id) {
-      try {
+    try {
+      if (row.id) {
         await deleteCardTemplateApi(row.id)
-      } catch (e) {
-        console.warn('deleteCardTemplateApi failed, removing locally', e)
+      }
+      const idx = systemData.cardTemplates.findIndex(c => c.id === row.id)
+      if (idx !== -1) {
+        systemData.cardTemplates.splice(idx, 1)
+        persistLocalCardCache()
+      }
+      ElMessage.success('该卡项已成功下架删除')
+    } catch (e: any) {
+      if (!e?._handledByInterceptor) {
+        ElMessage.error(e?.friendlyMessage || e?.message || '删除卡项失败，请稍后重试')
       }
     }
-    const idx = systemData.cardTemplates.findIndex(c => c.id === row.id)
-    if (idx !== -1) {
-      systemData.cardTemplates.splice(idx, 1)
-      persistLocalCardCache()
-    }
-    ElMessage.success('该卡项已成功下架删除')
   }).catch(() => {})
 }
 </script>

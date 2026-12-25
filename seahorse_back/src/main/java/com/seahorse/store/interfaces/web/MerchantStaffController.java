@@ -101,6 +101,7 @@ public class MerchantStaffController {
     @Operation(summary = "获取已删除的店员列表（支持恢复）")
     @GetMapping("/deleted-list")
     public ApiResponse<List<Employee>> getDeletedStaffList() {
+        TenantContext.assertTenantAdmin();
         String tenantId = TenantContext.getTenantId();
         List<Employee> deleted = employeeRepository.findByTenantIdAndIsDeleted(tenantId, true);
         List<Employee> filtered = deleted.stream()
@@ -138,6 +139,7 @@ public class MerchantStaffController {
             }
         }
 
+        staff.setId(null);
         staff.setTenantId(tenantId);
         if (staff.getStoreId() == null) {
             staff.setStoreId(storeId != null ? storeId : "S001");
@@ -177,9 +179,16 @@ public class MerchantStaffController {
     @Operation(summary = "修改店员信息/提成设置")
     @PutMapping("/{id}")
     public ApiResponse<Employee> updateStaff(@PathVariable Long id, @RequestBody Employee updateReq) {
+        TenantContext.assertTenantAdmin();
         Employee employee = employeeRepository.findById(id)
-                .orElseThrow(() -> new com.seahorse.store.common.ServiceException("员工不存在"));
+                .orElseThrow(() -> new com.seahorse.store.common.ServiceException(404, "员工不存在"));
         TenantContext.assertTenantAccess(employee.getTenantId());
+        if (employee.getRole() == EmployeeRole.PLATFORM_DEVELOPER && !TenantContext.isPlatformAdmin()) {
+            throw new com.seahorse.store.common.ServiceException(403, "无权修改平台开发商账号");
+        }
+        if (updateReq.getRole() == EmployeeRole.PLATFORM_DEVELOPER && !TenantContext.isPlatformAdmin()) {
+            throw new com.seahorse.store.common.ServiceException(403, "无权授予平台开发商角色");
+        }
         if (updateReq.getRealName() != null) employee.setRealName(updateReq.getRealName());
         if (updateReq.getNickname() != null) employee.setNickname(updateReq.getNickname().trim());
         if (updateReq.getPhone() != null) employee.setPhone(updateReq.getPhone());
@@ -217,9 +226,13 @@ public class MerchantStaffController {
     @Operation(summary = "删除员工（软删除）")
     @DeleteMapping("/{id}")
     public ApiResponse<Void> deleteStaff(@PathVariable Long id) {
+        TenantContext.assertTenantAdmin();
         Employee employee = employeeRepository.findById(id)
-                .orElseThrow(() -> new com.seahorse.store.common.ServiceException("员工不存在"));
+                .orElseThrow(() -> new com.seahorse.store.common.ServiceException(404, "员工不存在"));
         TenantContext.assertTenantAccess(employee.getTenantId());
+        if (employee.getRole() == EmployeeRole.PLATFORM_DEVELOPER && !TenantContext.isPlatformAdmin()) {
+            throw new com.seahorse.store.common.ServiceException(403, "无权删除平台开发商账号");
+        }
         employee.setIsDeleted(true);
         employeeRepository.save(employee);
 
@@ -247,8 +260,9 @@ public class MerchantStaffController {
     @Operation(summary = "恢复已删除员工")
     @PostMapping("/restore/{id}")
     public ApiResponse<Void> restoreStaff(@PathVariable Long id) {
+        TenantContext.assertTenantAdmin();
         Employee employee = employeeRepository.findById(id)
-                .orElseThrow(() -> new com.seahorse.store.common.ServiceException("员工不存在"));
+                .orElseThrow(() -> new com.seahorse.store.common.ServiceException(404, "员工不存在"));
         TenantContext.assertTenantAccess(employee.getTenantId());
         employee.setIsDeleted(false);
         employeeRepository.save(employee);
@@ -258,7 +272,9 @@ public class MerchantStaffController {
     @Operation(summary = "新增奖罚记录")
     @PostMapping("/reward-punish")
     public ApiResponse<StaffRewardPunish> createRewardPunish(@RequestBody StaffRewardPunish record) {
+        TenantContext.assertTenantAdmin();
         String tenantId = TenantContext.getTenantId();
+        record.setId(null);
         record.setTenantId(tenantId);
         if (record.getRecordDate() == null) {
             record.setRecordDate(java.time.LocalDate.now());

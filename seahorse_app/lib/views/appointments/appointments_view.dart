@@ -334,17 +334,27 @@ class _AppointmentsViewState extends State<AppointmentsView> {
                       itemBuilder: (_, __) => const AppSkeletonCard(height: 148),
                     )
                   : visibleAppointments.isEmpty
-                      ? EmptyState(
-                          title: query.isNotEmpty ? '未找到匹配「$_searchQuery」的预约' : '当日暂无对应预约工单',
-                          subtitle: query.isNotEmpty ? '可清空搜索词查看全部排班' : '点击右下角按钮即可快速登记到店新预约',
-                          icon: Icons.calendar_today_outlined,
-                          actionLabel: query.isNotEmpty ? '清空搜索词' : '登记新预约',
-                          onAction: query.isNotEmpty
-                              ? () {
-                                  _searchCtrl.clear();
-                                  setState(() => _searchQuery = '');
-                                }
-                              : _openCreateSheet,
+                      ? RefreshIndicator(
+                          onRefresh: () => aptProv.loadAppointments(store.currentStoreId),
+                          color: AppColors.primary,
+                          child: ListView(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            padding: const EdgeInsets.symmetric(vertical: 48),
+                            children: [
+                              EmptyState(
+                                title: query.isNotEmpty ? '未找到匹配「$_searchQuery」的预约' : '当日暂无对应预约工单',
+                                subtitle: query.isNotEmpty ? '可清空搜索词查看全部排班' : '点击右下角按钮即可快速登记到店新预约',
+                                icon: Icons.calendar_today_outlined,
+                                actionLabel: query.isNotEmpty ? '清空搜索词' : '登记新预约',
+                                onAction: query.isNotEmpty
+                                    ? () {
+                                        _searchCtrl.clear();
+                                        setState(() => _searchQuery = '');
+                                      }
+                                    : _openCreateSheet,
+                              ),
+                            ],
+                          ),
                         )
                       : RefreshIndicator(
                           onRefresh: () => aptProv.loadAppointments(store.currentStoreId),

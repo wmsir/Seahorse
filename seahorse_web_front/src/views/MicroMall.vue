@@ -407,6 +407,7 @@
 </template>
 
 <script setup lang="ts">
+import { getPublicWebOrigin } from '../utils/systemConfig'
 import { ref, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import QRCode from 'qrcode'
@@ -736,11 +737,16 @@ const handleConfirmShip = () => {
 }
 
 const handleViewOrderDetail = (row: any) => {
-  ElMessageBox.alert(
-    `订单编号：${row.orderNo}<br>商品：${row.productTitle}<br>买家：${row.buyerName} (${row.buyerPhone})<br>实付：￥${row.totalAmount}<br>配送方式：${row.deliveryType === 'EXPRESS' ? '快递包邮' : '到店核销'}`,
-    '订单明细',
-    { dangerouslyUseHTMLString: true }
-  )
+  const lines = [
+    `订单编号：${row.orderNo || '-'}`,
+    `商品：${row.productTitle || '-'}`,
+    `买家：${row.buyerName || '-'} (${row.buyerPhone || '-'})`,
+    `实付：￥${row.totalAmount ?? 0}`,
+    `配送方式：${row.deliveryType === 'EXPRESS' ? '快递包邮' : '到店核销'}`
+  ]
+  ElMessageBox.alert(lines.join('\n'), '订单明细', {
+    customStyle: { whiteSpace: 'pre-line' }
+  })
 }
 
 const openQrDialog = ref(false)
@@ -748,7 +754,7 @@ const mallQrDataUrl = ref('')
 
 const mallDirectUrl = computed(() => {
   const sId = encodeURIComponent(systemData.stores[0]?.storeId || localStorage.getItem('seahorse_store_id') || 'S001')
-  return `${window.location.origin}/seahorse/table-order?storeId=${sId}`
+  return `${getPublicWebOrigin()}/seahorse/table-order?storeId=${sId}`
 })
 
 const handleOpenQrDialog = async () => {

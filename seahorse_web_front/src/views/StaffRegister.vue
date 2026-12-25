@@ -312,14 +312,28 @@ import { useStoreConfig } from '../stores/store'
 import { resolveApiUrl } from '../utils/systemConfig'
 import { ElMessage } from 'element-plus'
 
-// 员工自助入职申请 API (后端持久化接口，无需登录 JWT)
+// 员工自助入职申请 API (后端持久化接口，无需登录 JWT；安全解析非 JSON 错误响应)
 const selfRegisterStaffApi = async (data: any) => {
   const res = await fetch(resolveApiUrl('/api/merchant/staff/self-register'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data)
   })
-  return res.json()
+  const text = await res.text()
+  let parsed: any = null
+  try {
+    parsed = text ? JSON.parse(text) : null
+  } catch {
+    parsed = null
+  }
+  if (!res.ok || !parsed) {
+    return {
+      code: parsed?.code || res.status || 500,
+      message: parsed?.message || `提交失败（服务状态 ${res.status}），请稍后重试`,
+      data: null
+    }
+  }
+  return parsed
 }
 
 const route = useRoute()

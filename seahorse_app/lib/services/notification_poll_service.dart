@@ -162,11 +162,11 @@ class NotificationPollService {
     }
   }
 
-  /// 同步服务端配置的语音播报重复次数 (1~5 次)
+  /// 同步服务端配置的语音播报重复次数 (1~5 次，全员只读端点避免普通员工 403)
   Future<void> fetchVoiceRepeatConfig() async {
     try {
-      final res = await _client.dio.get('/notification/config');
-      if (res.statusCode == 200 && res.data != null && res.data['data'] != null) {
+      final res = await _client.dio.get('/notification/voice-config');
+      if (ApiClient.isSuccess(res) && res.data != null && res.data['data'] != null) {
         final cfg = res.data['data'];
         final count = cfg['voiceBroadcastRepeatCount'];
         if (count is num && count >= 1 && count <= 5) {

@@ -1,51 +1,22 @@
 const app = getApp()
-
-function requestAsync(options) {
-  return new Promise((resolve, reject) => {
-    wx.request({
-      ...options,
-      header: {
-        'Content-Type': 'application/json',
-        'X-Tenant-Id': app.globalData.tenantId,
-        'X-Store-Id': app.globalData.storeId,
-        ...(options.header || {})
-      },
-      success: (res) => resolve(res),
-      fail: (err) => reject(err)
-    })
-  })
-}
-
-function parseScannedSpaceHint(rawCode) {
-  const code = String(rawCode || '').trim()
-  if (!code) return { spaceId: null, spaceCode: '' }
-  let spaceId = null
-  let spaceCode = ''
-  const idMatch = code.match(/[?&]spaceId=(\d+)/i) || code.match(/^SEAHORSE:SPACE:ID:(\d+)$/i)
-  if (idMatch) {
-    spaceId = Number(idMatch[1])
-  }
-  const codeMatch = code.match(/[?&]spaceCode=([^&#]+)/i) || code.match(/^SEAHORSE:SPACE:([^:\s]+)$/i)
-  if (codeMatch) {
-    spaceCode = decodeURIComponent(codeMatch[1]).trim()
-  }
-  if (!spaceId && !spaceCode) {
-    if (/^\d+$/.test(code)) {
-      spaceId = Number(code)
-    }
-    spaceCode = code
-  }
-  return { spaceId, spaceCode }
-}
+const { request, parseContextFromRaw } = require('../../utils/request')
 
 Page({
   data: {
     products: [],
+    filteredProducts: [],
+    categories: ['全部'],
+    activeCategory: '全部',
     cart: [],
     cartQtyMap: {},
     totalCount: 0,
     selectedSpace: null,
+    notesInput: '',
+    loading: false,
+    loadError: '',
     submitting: false,
+    callingService: false,
+    lastCallTime: 0,
     totalAmount: '0.00'
   },
 
@@ -68,6 +39,20 @@ Page({
     }
   },
 
+  async onPullDownRefresh() {
+    try {
+      await this.loadProducts()
+    } finally {
+      wx.stopPullDownRefresh()
+    }
+  },
+
+  applyCategoryFilter(products, activeCategory) {
+    const cat = activeCategory || '全部'
+    if (cat === '全部') return products
+    return products.filter((p) => (p.categoryName || p.category || '默认分类') === cat)
+  },
+
   syncCartState(cart) {
     const qtyMap = {}
     let totalCount = 0
@@ -86,29 +71,60 @@ Page({
     })
   },
 
-  loadProducts() {
-    requestAsync({
-      url: `${app.globalData.baseUrl}/product/list?storeId=${app.globalData.storeId}`,
-      method: 'GET'
-    }).then((res) => {
-      if (res.data?.code === 200 && Array.isArray(res.data.data)) {
-        this.setData({ products: res.data.data })
-      } else {
-        wx.showToast({ title: res.data?.message || '商品菜单加载失败', icon: 'none' })
+  async loadProducts() {
+    this.setData({ loading: true, loadError: '' })
+    try {
+      const list = await request({
+        url: `/product/list?storeId=${encodeURIComponent(app.globalData.storeId)}`
+      })
+      const products = Array.isArray(list) ? list : []
+      const catSet = ['全部']
+      for (const p of products) {
+        const c = (p.categoryName || p.category || '').trim()
+        if (c && !catSet.includes(c)) catSet.push(c)
       }
-    }).catch(() => {
-      wx.showToast({ title: '网络异常，商品菜单加载失败', icon: 'none' })
+      const nextCat = catSet.includes(this.data.activeCategory) ? this.data.activeCategory : '全部'
+      this.setData({
+        products,
+        categories: catSet,
+        activeCategory: nextCat,
+        filteredProducts: this.applyCategoryFilter(products, nextCat),
+        loading: false,
+        loadError: ''
+      })
+    } catch (err) {
+      const msg = (err && err.message) || '商品菜单加载失败，请下拉或点击重试'
+      this.setData({ loading: false, loadError: msg })
+      wx.showToast({ title: msg, icon: 'none' })
+    }
+  },
+
+  handleSelectCategory(e) {
+    const cat = e.currentTarget.dataset.cat || '全部'
+    this.setData({
+      activeCategory: cat,
+      filteredProducts: this.applyCategoryFilter(this.data.products, cat)
     })
   },
 
+  onNotesInput(e) {
+    this.setData({ notesInput: (e.detail && e.detail.value) ? e.detail.value : '' })
+  },
+
   async matchSpaceByScannedCode(rawCode) {
-    const hint = parseScannedSpaceHint(rawCode)
+    const hint = parseContextFromRaw(rawCode)
+    if (hint.storeId || hint.tenantId) {
+      const storeChanged = hint.storeId && hint.storeId !== app.globalData.storeId
+      app.applyStoreContext({ storeId: hint.storeId, tenantId: hint.tenantId })
+      if (storeChanged) {
+        this.loadProducts()
+      }
+    }
     try {
-      const res = await requestAsync({
-        url: `${app.globalData.baseUrl}/space/list?storeId=${app.globalData.storeId}`,
-        method: 'GET'
+      const list = await request({
+        url: `/space/list?storeId=${encodeURIComponent(app.globalData.storeId)}`
       })
-      const spaces = res.data?.code === 200 && Array.isArray(res.data.data) ? res.data.data : []
+      const spaces = Array.isArray(list) ? list : []
       const matched = spaces.find((s) => {
         if (hint.spaceId != null && Number(s.id) === hint.spaceId) return true
         const codeUpper = hint.spaceCode.toUpperCase()
@@ -120,6 +136,10 @@ Page({
         )
       })
       if (matched) {
+        if (matched.status === 'MAINTENANCE') {
+          wx.showToast({ title: '该工位维护停用中，暂不可点单', icon: 'none' })
+          return null
+        }
         app.globalData.selectedSpace = matched
         this.setData({ selectedSpace: matched })
         wx.showToast({ title: `已绑定 ${matched.spaceName || matched.spaceCode}`, icon: 'success' })
@@ -129,8 +149,8 @@ Page({
       this.setData({ selectedSpace: null })
       wx.showToast({ title: '未找到扫码对应的桌台/工位，请核对后重试', icon: 'none', duration: 2500 })
       return null
-    } catch (e) {
-      wx.showToast({ title: '工位识别失败，请检查网络连接', icon: 'none' })
+    } catch (err) {
+      wx.showToast({ title: (err && err.message) || '工位识别失败，请检查网络连接', icon: 'none' })
       return null
     }
   },
@@ -150,12 +170,49 @@ Page({
     })
   },
 
+  async handleCallService(e) {
+    const serviceType = e.currentTarget.dataset.type || '呼叫服务员'
+    if (this.data.callingService) return
+    const space = this.data.selectedSpace
+    if (!space) {
+      wx.showToast({ title: '请先扫码或选择所在工位', icon: 'none' })
+      return
+    }
+    const now = Date.now()
+    if (now - this.data.lastCallTime < 10000) {
+      wx.showToast({ title: '已通知服务管家，请稍候片刻', icon: 'none' })
+      return
+    }
+    this.setData({ callingService: true })
+    try {
+      await request({
+        url: '/space/call-service',
+        method: 'POST',
+        data: {
+          spaceId: space.id,
+          spaceCode: space.spaceCode || space.code || '',
+          spaceName: space.spaceName || space.name || '包厢',
+          serviceType,
+          storeId: app.globalData.storeId,
+          tenantId: app.globalData.tenantId,
+          notes: this.data.notesInput.trim() || ''
+        }
+      })
+      this.setData({ lastCallTime: Date.now() })
+      wx.showToast({ title: `已呼叫：${serviceType}`, icon: 'success' })
+    } catch (err) {
+      wx.showToast({ title: (err && err.message) || '呼叫发送失败，请重试', icon: 'none' })
+    } finally {
+      this.setData({ callingService: false })
+    }
+  },
+
   appendToCart(item) {
     if (!item || item.id == null) return
     const cart = this.data.cart.map((c) => ({ ...c }))
     const idx = cart.findIndex((c) => String(c.id) === String(item.id))
     if (idx >= 0) {
-      cart[idx].quantity = (Number(cart[idx].quantity) || 1) + 1
+      cart[idx].quantity = Math.min(99, (Number(cart[idx].quantity) || 1) + 1)
     } else {
       cart.push({
         id: item.id,
@@ -187,12 +244,6 @@ Page({
     this.syncCartState(cart)
   },
 
-  handleRemoveCartItem(e) {
-    const id = e.currentTarget.dataset.id
-    const cart = this.data.cart.filter((c) => String(c.id) !== String(id))
-    this.syncCartState(cart)
-  },
-
   handleClearCart() {
     if (this.data.cart.length === 0) return
     wx.showModal({
@@ -219,73 +270,48 @@ Page({
     throw new Error('请先扫描桌台/包厢二维码或返回首页选择工位后再下单')
   },
 
-  async ensureActiveSessionId(space) {
-    const activeRes = await requestAsync({
-      url: `${app.globalData.baseUrl}/session/active-list`,
-      method: 'GET'
-    })
-    if (activeRes.data?.code === 200 && Array.isArray(activeRes.data.data)) {
-      const matched = activeRes.data.data.find(
-        (s) => Number(s.spaceId) === Number(space.id) && s.status !== 'CLOSED' && s.status !== 'SETTLED_WAIT_CLEAN'
-      )
-      if (matched && matched.id) {
-        return matched.id
-      }
-    }
-
-    const openRes = await requestAsync({
-      url: `${app.globalData.baseUrl}/session/open`,
-      method: 'POST',
-      data: {
-        spaceId: space.id,
-        customerName: (app.globalData.memberInfo && app.globalData.memberInfo.realName) || '小程序扫码贵宾',
-        guestCount: 1,
-        notes: '微信小程序自助开台点单'
-      }
-    })
-    if (openRes.data?.code === 200 && openRes.data.data?.id) {
-      return openRes.data.data.id
-    }
-    throw new Error(openRes.data?.message || '自动开台失败，请稍后重试')
-  },
-
   async handleSubmitAppend() {
     if (this.data.cart.length === 0 || this.data.submitting) return
 
     this.setData({ submitting: true })
-    wx.showLoading({ title: '追加下单中...' })
+    wx.showLoading({ title: '正在提交点单...' })
 
     try {
       const space = await this.resolveTargetSpace()
-      const sessionId = await this.ensureActiveSessionId(space)
+      const member = app.globalData.memberInfo || {}
+      const customerName = member.realName || member.name || '小程序扫码贵宾'
+      const customerPhone = member.phone || ''
+      const orderNote = (this.data.notesInput || '').trim()
 
       const itemsPayload = this.data.cart.map((entry) => ({
-        productId: Number(entry.id) || 1,
+        productId: Number(entry.id),
         quantity: Math.max(1, Number(entry.quantity) || 1),
-        modifiers: entry.name || ''
+        modifiers: orderNote || entry.name || ''
       }))
 
-      const appendRes = await requestAsync({
-        url: `${app.globalData.baseUrl}/session/append`,
+      // 统一调用免登扫码自助下单端点（服务端校验价格并同步播报）
+      const result = await request({
+        url: '/space/qr-order',
         method: 'POST',
         data: {
-          sessionId,
-          items: itemsPayload,
-          operatorType: 'CUSTOMER',
-          operatorName: (app.globalData.memberInfo && app.globalData.memberInfo.realName) || '小程序顾客'
+          storeId: app.globalData.storeId,
+          spaceId: space.id,
+          spaceCode: space.spaceCode || space.code || '',
+          customerName,
+          customerPhone,
+          guestCount: 1,
+          notes: orderNote,
+          items: itemsPayload
         }
       })
 
-      if (appendRes.data?.code !== 200) {
-        throw new Error(appendRes.data?.message || '追加下单失败')
-      }
-
       wx.hideLoading()
       this.syncCartState([])
-      this.setData({ submitting: false })
+      this.setData({ submitting: false, notesInput: '' })
+      const serverPayable = result && result.payableAmount != null ? Number(result.payableAmount).toFixed(2) : null
       wx.showModal({
-        title: '追加下单成功',
-        content: `已同步推送至【${space.spaceName || space.name || '当前工位'}】，请稍候！`,
+        title: '点单已送达门店',
+        content: `已同步推送至【${space.spaceName || space.name || '当前工位'}】${serverPayable ? `，当前累计消费 ￥${serverPayable}` : ''}，服务人员将尽快为您安排！`,
         showCancel: false,
         success: () => {
           wx.switchTab({ url: '/pages/index/index' })
@@ -297,7 +323,7 @@ Page({
       wx.showToast({
         title: (err && err.message) ? err.message : '网络异常，下单失败',
         icon: 'none',
-        duration: 2500
+        duration: 2600
       })
     }
   }

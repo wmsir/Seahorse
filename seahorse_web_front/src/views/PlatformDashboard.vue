@@ -740,11 +740,20 @@ const buildAuthFetchHeaders = (extra?: Record<string, string>) => {
   return headers
 }
 
+const parseFetchJsonSafe = async (res: Response) => {
+  const text = await res.text()
+  try {
+    return text ? JSON.parse(text) : {}
+  } catch {
+    return { code: res.status || 500, message: `服务响应异常 (${res.status})` }
+  }
+}
+
 const loadAmapConfig = async () => {
   try {
     const res = await fetch(resolveApiUrl('/api/config/amap'), { headers: buildAuthFetchHeaders() })
     if (res.ok) {
-      const data = await res.json()
+      const data = await parseFetchJsonSafe(res)
       if (data.code === 200 && data.data) {
         Object.assign(amapForm.value, data.data)
       }
@@ -762,14 +771,14 @@ const handleSaveAmapConfig = async () => {
       headers: buildAuthFetchHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify(amapForm.value),
     })
-    const data = await res.json()
-    if (data.code === 200) {
+    const data = await parseFetchJsonSafe(res)
+    if (res.ok && data.code === 200) {
       ElMessage.success('高德地图开放平台服务与考勤定位配置已保存生效！')
     } else {
       ElMessage.error(data.message || '保存失败')
     }
   } catch (e: any) {
-    ElMessage.error('保存高德配置网络异常: ' + e.message)
+    ElMessage.error('保存高德配置网络异常: ' + (e?.message || '请稍后重试'))
   } finally {
     savingAmap.value = false
   }
@@ -785,8 +794,8 @@ const handleTestAmapApiKey = async () => {
     const res = await fetch(resolveApiUrl(`/api/config/amap/test?key=${encodeURIComponent(amapForm.value.webApiKey)}`), {
       headers: buildAuthFetchHeaders()
     })
-    const data = await res.json()
-    if (data.code === 200) {
+    const data = await parseFetchJsonSafe(res)
+    if (res.ok && data.code === 200) {
       ElMessageBox.alert(
         `高德 Web 服务 Key 验证通过，网络通讯正常！\n\n省份: ${data.data?.province || '全国通用'}\n城市: ${data.data?.city || '高德网络IP定位成功'}\n状态: 活跃可用`,
         '高德接口连通性测试通过',
@@ -796,7 +805,7 @@ const handleTestAmapApiKey = async () => {
       ElMessageBox.alert(data.message || 'Key 验证未通过', '测试失败', { type: 'error' })
     }
   } catch (e: any) {
-    ElMessage.error('网络请求失败: ' + e.message)
+    ElMessage.error('网络请求失败: ' + (e?.message || '请检查网络连接'))
   } finally {
     testingAmap.value = false
   }

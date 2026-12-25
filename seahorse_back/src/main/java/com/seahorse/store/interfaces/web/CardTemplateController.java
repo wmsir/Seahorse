@@ -77,20 +77,24 @@ public class CardTemplateController {
     @Operation(summary = "新增或编辑会员卡项")
     @PostMapping("/save")
     public ApiResponse<MemberCardTemplate> saveCard(@RequestBody SaveCardTemplateCommand cmd) {
+        TenantContext.assertTenantAdmin();
         String tenantId = TenantContext.getTenantId();
         String storeId = TenantContext.getStoreId();
 
         if (cmd.getCardName() == null || cmd.getCardName().trim().isEmpty()) {
-            throw new ServiceException("卡项名称不能为空");
+            throw new ServiceException(400, "卡项名称不能为空");
         }
-        if (cmd.getPrice() == null) {
-            throw new ServiceException("卡项价格不能为空");
+        if (cmd.getPrice() == null || cmd.getPrice().compareTo(BigDecimal.ZERO) < 0) {
+            throw new ServiceException(400, "卡项价格必须大于等于0");
+        }
+        if (cmd.getTotalTimes() != null && cmd.getTotalTimes() < 0) {
+            throw new ServiceException(400, "次卡次数不能为负数");
         }
 
         MemberCardTemplate entity;
         if (cmd.getId() != null) {
             entity = cardTemplateRepository.findById(cmd.getId())
-                    .orElseThrow(() -> new ServiceException("未找到待更新的卡项"));
+                    .orElseThrow(() -> new ServiceException(404, "未找到待更新的卡项"));
             TenantContext.assertTenantAccess(entity.getTenantId());
         } else {
             entity = new MemberCardTemplate();
@@ -122,8 +126,9 @@ public class CardTemplateController {
     @Operation(summary = "删除会员卡项")
     @DeleteMapping("/{id}")
     public ApiResponse<Void> deleteCard(@PathVariable Long id) {
+        TenantContext.assertTenantAdmin();
         MemberCardTemplate template = cardTemplateRepository.findById(id)
-                .orElseThrow(() -> new ServiceException("未找到该卡项"));
+                .orElseThrow(() -> new ServiceException(404, "未找到该卡项"));
         TenantContext.assertTenantAccess(template.getTenantId());
         template.setStatus("INACTIVE");
         cardTemplateRepository.save(template);

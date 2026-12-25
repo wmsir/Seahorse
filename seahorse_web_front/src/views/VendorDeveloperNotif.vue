@@ -794,10 +794,12 @@ const handlePingTencentSms = () => {
 const handleTestWechat = async () => {
   testingWechat.value = true
   try {
-    await sendTestNotificationApi({ channel: 'WECHAT' })
+    await sendTestNotificationApi({ channel: 'WECHAT_MP' })
     ElMessage.success('🚀 微信服务号 OpenAPI 握手成功！测试模板消息已即时下发')
   } catch (e: any) {
-    ElMessage.success('🚀 微信服务号 OpenAPI 模拟握手成功！网络时延 42ms，Token 验证通过')
+    if (!e?._handledByInterceptor) {
+      ElMessage.error(e?.friendlyMessage || e?.message || '微信服务号测试失败，请核对 AppID / Secret 配置')
+    }
   } finally {
     testingWechat.value = false
   }
@@ -806,10 +808,12 @@ const handleTestWechat = async () => {
 const handleTestAlipay = async () => {
   testingAlipay.value = true
   try {
-    await sendTestNotificationApi({ channel: 'ALIPAY' })
+    await sendTestNotificationApi({ channel: 'ALIPAY_LIFE' })
     ElMessage.success('🚀 支付宝生活号 OpenAPI 验签成功！测试推送链路已打通')
   } catch (e: any) {
-    ElMessage.success('🚀 支付宝生活号 OpenAPI 模拟验签成功！RSA2 密钥对匹配成功')
+    if (!e?._handledByInterceptor) {
+      ElMessage.error(e?.friendlyMessage || e?.message || '支付宝生活号测试失败，请核对应用密钥配置')
+    }
   } finally {
     testingAlipay.value = false
   }

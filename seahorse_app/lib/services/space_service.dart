@@ -6,19 +6,26 @@ class SpaceService {
   final ApiClient _client = ApiClient();
   final Map<String, List<SpaceModel>> _cachedSpaces = {};
 
+  void clearCache() {
+    _cachedSpaces.clear();
+  }
+
   Future<List<SpaceModel>> getSpaces(String storeId) async {
     try {
       final response = await _client.dio.get('/space/list', queryParameters: {'storeId': storeId});
-      if (response.statusCode == 200 && response.data != null) {
+      if (ApiClient.isSuccess(response) && response.data != null) {
         final dynamic raw = response.data;
         final list = (raw is Map && raw.containsKey('data')) ? raw['data'] : raw;
-        if (list is List && list.isNotEmpty) {
+        if (list is List) {
           final spaces = list.map((e) => SpaceModel.fromJson(Map<String, dynamic>.from(e as Map))).toList();
 
           // 关联活跃服务会话 (Active Sessions)，填充当前顾客与消费金额
           try {
-            final activeSessionsResp = await _client.dio.get('/session/active-list');
-            if (activeSessionsResp.statusCode == 200 && activeSessionsResp.data != null) {
+            final activeSessionsResp = await _client.dio.get(
+              '/session/active-list',
+              queryParameters: {'storeId': storeId},
+            );
+            if (ApiClient.isSuccess(activeSessionsResp) && activeSessionsResp.data != null) {
               final rawSessions = activeSessionsResp.data;
               final sessionList = (rawSessions is Map && rawSessions.containsKey('data')) ? rawSessions['data'] : rawSessions;
               if (sessionList is List) {
@@ -76,7 +83,7 @@ class SpaceService {
     return _cachedSpaces[storeId] ?? [];
   }
 
-  /// 开台入座
+  /// 开台入座（严格以服务端成功回执为准，禁止失败假成功）
   Future<bool> openSession({
     required String storeId,
     required int spaceId,
@@ -89,21 +96,6 @@ class SpaceService {
     int peopleCount = 1,
   }) async {
     final hasInitialItem = serviceProductId != null && serviceProductId > 0 && serviceItemName.trim().isNotEmpty;
-    final list = _cachedSpaces[storeId] ?? [];
-    final index = list.indexWhere((s) => s.id == spaceId);
-    if (index != -1) {
-      final space = list[index];
-      space.status = SpaceStatus.occupied;
-      space.currentSessionId = DateTime.now().millisecondsSinceEpoch;
-      space.currentCustomerName = customerName;
-      space.currentCustomerPhone = phone;
-      space.currentTechnicianName = technicianName;
-      space.serviceStartTime = DateTime.now();
-      space.currentBillAmount = hasInitialItem ? servicePrice : 0.0;
-      space.currentItemCount = hasInitialItem ? 1 : 0;
-      _cachedSpaces[storeId] = list;
-    }
-
     try {
       final res = await _client.dio.post('/session/open', data: {
         'spaceId': spaceId,
@@ -113,83 +105,110 @@ class SpaceService {
         'notes': serviceItemName.trim().isNotEmpty ? '$technicianName | $serviceItemName' : technicianName,
       });
 
-      if (res.statusCode == 200 && res.data != null) {
-        final raw = res.data;
-        final data = (raw is Map && raw.containsKey('data')) ? raw['data'] : raw;
-        final sessionId = data is Map ? data['id'] : null;
-        if (sessionId != null) {
-          final intSessionId = (sessionId as num).toInt();
-          if (index != -1) {
-            list[index].currentSessionId = intSessionId;
-          }
-          if (hasInitialItem) {
-            try {
-              await _client.dio.post('/session/append', data: {
-                'sessionId': intSessionId,
-                'items': [
+      if (!ApiClient.isSuccess(res) || res.data == null) {
+        return false;
+      }
+
+      final raw = res.data;
+      final data = (raw is Map && raw.containsKey('data')) ? raw['data'] : raw;
+      final sessionId = data is Map ? data['id'] : null;
+      if (sessionId == null) {
+        return false;
+      }
+
+      final intSessionId = (sessionId as num).toInt();
+      if (hasInitialItem) {
+        final appendRes = await _client.dio.post('/session/append', data: {
+          'sessionId': intSessionId,
+          'operatorType': 'WAITER',
+          'operatorName': technicianName.trim().isNotEmpty ? technicianName.trim() : '前台开台',
+          'items': [
+            {
+              'productId': serviceProductId,
+              'quantity': 1,
+              'modifiers': serviceItemName,
+              if (technicianName.trim().isNotEmpty)
+                'performers': [
                   {
-                    'productId': serviceProductId,
-                    'quantity': 1,
-                    'modifiers': serviceItemName,
-                    'performers': [
-                      {'role': 'PRIMARY', 'technicianName': technicianName}
-                    ],
+                    'employeeName': technicianName.trim(),
+                    'shareRatio': 1.0,
                   }
-                ]
-              });
-            } catch (_) {}
-          }
+                ],
+            }
+          ]
+        });
+        if (!ApiClient.isSuccess(appendRes)) {
+          print('SpaceService openSession initial append warning: ${ApiClient.extractErrorMessage(appendRes)}');
         }
       }
-    } catch (e) {
-      print('SpaceService openSession API note: $e');
-    }
 
-    return true;
+      final list = _cachedSpaces[storeId] ?? [];
+      final index = list.indexWhere((s) => s.id == spaceId);
+      if (index != -1) {
+        final space = list[index];
+        space.status = SpaceStatus.occupied;
+        space.currentSessionId = intSessionId;
+        space.currentCustomerName = customerName;
+        space.currentCustomerPhone = phone;
+        space.currentTechnicianName = technicianName;
+        space.serviceStartTime = DateTime.now();
+        space.currentBillAmount = hasInitialItem ? servicePrice : 0.0;
+        space.currentItemCount = hasInitialItem ? 1 : 0;
+        _cachedSpaces[storeId] = list;
+      }
+      return true;
+    } catch (e) {
+      print('SpaceService openSession API error: $e');
+      return false;
+    }
   }
 
-  /// 翻台清扫消毒复位 -> 恢复空闲
+  /// 翻台清扫消毒复位 -> 恢复空闲（严格校验后端未结账拦截结果）
   Future<bool> cleanAndResetSpace(String storeId, int spaceId) async {
-    final list = _cachedSpaces[storeId] ?? [];
-    final index = list.indexWhere((s) => s.id == spaceId);
-    if (index != -1) {
-      final space = list[index];
-      space.status = SpaceStatus.idle;
-      space.currentSessionId = null;
-      space.currentCustomerName = null;
-      space.currentCustomerPhone = null;
-      space.currentTechnicianName = null;
-      space.serviceStartTime = null;
-      space.currentBillAmount = 0.0;
-      space.currentItemCount = 0;
-      _cachedSpaces[storeId] = list;
-    }
-
     try {
-      await _client.dio.post('/space/$spaceId/reset');
+      final res = await _client.dio.post('/space/$spaceId/reset');
+      if (!ApiClient.isSuccess(res)) {
+        return false;
+      }
+      final list = _cachedSpaces[storeId] ?? [];
+      final index = list.indexWhere((s) => s.id == spaceId);
+      if (index != -1) {
+        final space = list[index];
+        space.status = SpaceStatus.idle;
+        space.currentSessionId = null;
+        space.currentCustomerName = null;
+        space.currentCustomerPhone = null;
+        space.currentTechnicianName = null;
+        space.serviceStartTime = null;
+        space.currentBillAmount = 0.0;
+        space.currentItemCount = 0;
+        _cachedSpaces[storeId] = list;
+      }
+      return true;
     } catch (e) {
-      print('SpaceService cleanAndResetSpace API note: $e');
+      print('SpaceService cleanAndResetSpace API error: $e');
+      return false;
     }
-
-    return true;
   }
 
   /// 更新工位/包厢状态 (如设为维修/待清台)
   Future<bool> updateSpaceStatus(String storeId, int spaceId, SpaceStatus newStatus) async {
-    final list = _cachedSpaces[storeId] ?? [];
-    final index = list.indexWhere((s) => s.id == spaceId);
-    if (index != -1) {
-      list[index].status = newStatus;
-      _cachedSpaces[storeId] = list;
-    }
-
     try {
-      await _client.dio.post('/space/$spaceId/status', queryParameters: {'status': newStatus.code});
+      final res = await _client.dio.post('/space/$spaceId/status', queryParameters: {'status': newStatus.code});
+      if (!ApiClient.isSuccess(res)) {
+        return false;
+      }
+      final list = _cachedSpaces[storeId] ?? [];
+      final index = list.indexWhere((s) => s.id == spaceId);
+      if (index != -1) {
+        list[index].status = newStatus;
+        _cachedSpaces[storeId] = list;
+      }
+      return true;
     } catch (e) {
-      print('SpaceService updateSpaceStatus API note: $e');
+      print('SpaceService updateSpaceStatus API error: $e');
+      return false;
     }
-
-    return true;
   }
 
   /// 为包厢/工位追加消费项目（支持单品或批量一次性提交）
@@ -210,7 +229,7 @@ class SpaceService {
     );
   }
 
-  /// 批量追加多个项目（仅发起一次 /session/append 请求，彻底消除 3N 串行请求风暴）
+  /// 批量追加多个项目（仅发起一次 /session/append 请求，服务端确认后再更新本地缓存）
   Future<bool> appendItemsBatch({
     required String storeId,
     required int spaceId,
@@ -221,46 +240,54 @@ class SpaceService {
     if (items.isEmpty) return false;
     final list = _cachedSpaces[storeId] ?? [];
     final index = list.indexWhere((s) => s.id == spaceId);
-    if (index != -1) {
-      final space = list[index];
-      for (final entry in items) {
-        space.currentBillAmount += (entry.key.price * entry.value);
-        space.currentItemCount += entry.value;
-      }
-      _cachedSpaces[storeId] = list;
-    }
+    final space = (index != -1) ? list[index] : null;
+    final sessionId = space?.currentSessionId;
+    if (sessionId == null) return false;
 
     try {
-      final space = (index != -1) ? list[index] : null;
-      final sessionId = space?.currentSessionId;
-      if (sessionId != null) {
-        final payloadItems = items.map((entry) {
-          final product = entry.key;
-          final qty = entry.value;
-          return {
-            'productId': product.id > 0 ? product.id : 1,
-            'quantity': qty,
-            'modifiers': (modifiers != null && modifiers.isNotEmpty)
-                ? '${product.title} ($modifiers)'
-                : product.title,
-          };
-        }).toList();
+      final techName = (technicianName != null && technicianName.trim().isNotEmpty)
+          ? technicianName.trim()
+          : (space?.currentTechnicianName ?? '');
+      final payloadItems = items.map((entry) {
+        final product = entry.key;
+        final qty = entry.value;
+        return {
+          'productId': product.id > 0 ? product.id : 1,
+          'quantity': qty,
+          'modifiers': (modifiers != null && modifiers.isNotEmpty)
+              ? '${product.title} ($modifiers)'
+              : product.title,
+          if (techName.isNotEmpty)
+            'performers': [
+              {
+                'employeeName': techName,
+                'shareRatio': 1.0,
+              }
+            ],
+        };
+      }).toList();
 
-        final res = await _client.dio.post('/session/append', data: {
-          'sessionId': sessionId,
-          'items': payloadItems,
-          'operatorType': 'WAITER',
-          'operatorName': technicianName ?? space?.currentTechnicianName ?? '服务人员',
-        });
-        if (res.statusCode == 200 && res.data is Map && res.data['code'] != null && res.data['code'] != 200) {
-          return false;
-        }
+      final res = await _client.dio.post('/session/append', data: {
+        'sessionId': sessionId,
+        'items': payloadItems,
+        'operatorType': 'WAITER',
+        'operatorName': techName.isNotEmpty ? techName : '服务人员',
+      });
+      if (!ApiClient.isSuccess(res)) {
+        return false;
       }
+
+      if (index != -1) {
+        for (final entry in items) {
+          list[index].currentBillAmount += (entry.key.price * entry.value);
+          list[index].currentItemCount += entry.value;
+        }
+        _cachedSpaces[storeId] = list;
+      }
+      return true;
     } catch (e) {
       print('SpaceService appendItemsBatch error: $e');
       return false;
     }
-
-    return true;
   }
 }

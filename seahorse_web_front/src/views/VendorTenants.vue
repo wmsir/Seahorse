@@ -1453,17 +1453,9 @@ const handleConfirmRenew = async () => {
     ElMessage.success(`【${activeTenant.value.tenantName}】成功升级至【${targetPlanName}】！已扩容至 ${activeTenant.value.storeLimit} 家门店 / ${newStaffLimit} 名员工，服务期延长 ${renewForm.value.durationMonths} 个月，全部限制已解除！`)
     renewModalVisible.value = false
   } catch (e: any) {
-    activeTenant.value.plan = chosenPlan
-    activeTenant.value.planName = targetPlanName
-    activeTenant.value.storeLimit = Math.max(activeTenant.value.storeLimit || 1, newStoreLimit)
-    activeTenant.value.daysRemaining += renewForm.value.durationMonths * 30
-    activeTenant.value.warningLevel = 'NORMAL'
-    activeTenant.value.isTrial = false
-    activeTenant.value.status = 'ACTIVE'
-    activeTenant.value.totalPaidAmount += renewForm.value.paidAmount
-    unlockTenant(activeTenant.value.tenantId)
-    ElMessage.success(`【${activeTenant.value.tenantName}】续费升级入账成功！已升级至【${targetPlanName}】，时长已延长 ${renewForm.value.durationMonths} 个月！`)
-    renewModalVisible.value = false
+    if (!e?._handledByInterceptor) {
+      ElMessage.error(e?.friendlyMessage || e?.message || '续费升级入账失败，请检查网络连接或服务端状态后重试')
+    }
   } finally {
     submittingRenew.value = false
   }
@@ -1479,15 +1471,12 @@ const openAdjustStoreLimitModal = (tenant: any) => {
 }
 
 const handleSaveStoreLimit = async () => {
-  if (activeTenant.value) {
-    try {
-      await adjustTenantLimitsApi({
-        tenantId: activeTenant.value.tenantId,
-        storeLimit: newStoreLimit.value
-      })
-    } catch (e) {
-      console.warn('后端调整配额接口提示', e)
-    }
+  if (!activeTenant.value) return
+  try {
+    await adjustTenantLimitsApi({
+      tenantId: activeTenant.value.tenantId,
+      storeLimit: newStoreLimit.value
+    })
     activeTenant.value.storeLimit = newStoreLimit.value
     if (localStorage.getItem('seahorse_tenant_id') === activeTenant.value.tenantId) {
       const storeConfig = useStoreConfig()
@@ -1496,6 +1485,10 @@ const handleSaveStoreLimit = async () => {
     }
     ElMessage.success(`已为租户【${activeTenant.value.tenantName}】成功调整实体门店开设上限为 ${newStoreLimit.value} 家！`)
     storeLimitModalVisible.value = false
+  } catch (e: any) {
+    if (!e?._handledByInterceptor) {
+      ElMessage.error(e?.friendlyMessage || e?.message || '调整门店配额失败，请稍后重试')
+    }
   }
 }
 
@@ -1618,18 +1611,12 @@ const handleDeleteTenant = async (row: any) => {
         confirmButtonClass: 'el-button--danger'
       }
     )
-    try {
-      await deleteTenantApi(row.tenantId)
-    } catch (apiErr: any) {
-      console.warn('Backend delete tenant note:', apiErr)
-    }
-    // 从本地列表中移除
+    await deleteTenantApi(row.tenantId)
     allTenantsMaster.value = allTenantsMaster.value.filter(t => t.tenantId !== row.tenantId)
     ElMessage.success(`租户【${row.tenantName}】已成功注销删除！`)
   } catch (e: any) {
-    if (e !== 'cancel') {
-      allTenantsMaster.value = allTenantsMaster.value.filter(t => t.tenantId !== row.tenantId)
-      ElMessage.success(`租户【${row.tenantName}】已成功注销删除！`)
+    if (e !== 'cancel' && !e?._handledByInterceptor) {
+      ElMessage.error(e?.friendlyMessage || e?.message || '注销删除租户失败，请稍后重试')
     }
   }
 }

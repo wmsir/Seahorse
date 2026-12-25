@@ -97,21 +97,33 @@ public class JobApplicationController {
         }
 
         if (target != null) {
-            req.setId(target.getApplicationNo());
             if (target.getStatus() != null && !"REJECTED".equals(target.getStatus()) && !"PENDING".equals(target.getStatus())) {
-                req.setStatus(target.getStatus());
+                return ApiResponse.error(409, "您已投递该岗位且正在面试/入职审核中，请耐心等待门店通知");
             }
+            req.setId(target.getApplicationNo());
+            req.setStatus("PENDING");
+            req.setInterviewInfo(null);
+            req.setInterviewEvaluation(null);
+            req.setRejectReason(null);
             applyDtoToEntity(req, target);
             JobApplication saved = jobApplicationRepository.save(target);
             log.info("覆盖更新已有应聘简历: candidate={}, post={}, phone={}, tenant={}",
                     req.getCandidateName(), req.getPostName(), req.getPhone(), targetTenantId);
-            return ApiResponse.success("简历投递成功，门店店长将尽快查阅与联系！", toDto(saved));
+            JobApplicationDTO publicDto = toDto(saved);
+            publicDto.setInterviewInfo(null);
+            publicDto.setInterviewEvaluation(null);
+            publicDto.setRejectReason(null);
+            return ApiResponse.success("简历投递成功，门店店长将尽快查阅与联系！", publicDto);
         }
 
         if (req.getId() == null || req.getId().trim().isEmpty()
                 || jobApplicationRepository.findByApplicationNo(req.getId().trim()).isPresent()) {
             req.setId("APP" + System.currentTimeMillis() + (int) (Math.random() * 90 + 10));
         }
+        req.setStatus("PENDING");
+        req.setInterviewInfo(null);
+        req.setInterviewEvaluation(null);
+        req.setRejectReason(null);
 
         JobApplication created = new JobApplication();
         created.setApplicationNo(req.getId().trim());
@@ -120,7 +132,11 @@ public class JobApplicationController {
         log.info("新增求职者简历投递: candidate={}, post={}, phone={}, tenant={}",
                 req.getCandidateName(), req.getPostName(), req.getPhone(), targetTenantId);
 
-        return ApiResponse.success("简历投递成功，门店店长将尽快查阅与联系！", toDto(saved));
+        JobApplicationDTO publicDto = toDto(saved);
+        publicDto.setInterviewInfo(null);
+        publicDto.setInterviewEvaluation(null);
+        publicDto.setRejectReason(null);
+        return ApiResponse.success("简历投递成功，门店店长将尽快查阅与联系！", publicDto);
     }
 
     @Operation(summary = "获取当前租户的应聘简历列表")
@@ -159,7 +175,8 @@ public class JobApplicationController {
         }
         TenantContext.assertTenantAdmin();
 
-        String newStatus = body != null ? (String) body.get("status") : null;
+        Object rawStatus = body != null ? body.get("status") : null;
+        String newStatus = rawStatus != null ? String.valueOf(rawStatus) : null;
         if (newStatus == null || newStatus.trim().isEmpty()) {
             return ApiResponse.error(400, "状态不能为空");
         }
@@ -184,7 +201,8 @@ public class JobApplicationController {
             entity.setInterviewEvaluationJson(serializeMap(toStringObjectMap(body.get("interviewEvaluation"))));
         }
         if (body.containsKey("rejectReason")) {
-            entity.setRejectReason((String) body.get("rejectReason"));
+            Object rr = body.get("rejectReason");
+            entity.setRejectReason(rr != null ? String.valueOf(rr) : null);
         }
         jobApplicationRepository.save(entity);
         return ApiResponse.success("简历状态更新成功", "OK");

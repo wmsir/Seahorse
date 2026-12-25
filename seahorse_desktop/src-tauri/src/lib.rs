@@ -333,9 +333,9 @@ fn probe_endpoint_blocking(target_url: &str, timeout_ms: u64) -> ProbeResult {
     let _ = stream.set_read_timeout(Some(timeout));
 
     let ping_path = if parsed.base_path.is_empty() {
-        "/api/ping".to_string()
+        "/api/auth/plans".to_string()
     } else {
-        format!("{}/ping", parsed.base_path)
+        format!("{}/auth/plans", parsed.base_path)
     };
     let host_hdr = if parsed.port == 80 {
         parsed.host.clone()
@@ -369,7 +369,9 @@ fn probe_endpoint_blocking(target_url: &str, timeout_ms: u64) -> ProbeResult {
                 .split_whitespace()
                 .nth(1)
                 .and_then(|s| s.parse::<u16>().ok());
-            let ok = status_code.map(|c| c < 500).unwrap_or(true);
+            let ok = status_code
+                .map(|c| c < 400 || c == 401 || c == 403)
+                .unwrap_or(false);
             ProbeResult {
                 reachable: ok,
                 status_code,
@@ -416,7 +418,7 @@ fn setup_system_tray<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
     let menu = Menu::with_items(app, &[&show_item, &separator, &quit_item])?;
 
     let mut builder = TrayIconBuilder::with_id("seahorse-tray")
-        .tooltip("海马智慧门店 (Seahorse Store) v1.0.4")
+        .tooltip(&format!("海马智慧门店 (Seahorse Store) v{}", env!("CARGO_PKG_VERSION")))
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app_handle, event| match event.id().as_ref() {
@@ -466,7 +468,7 @@ fn save_desktop_config(
 pub fn collect_desktop_runtime_info() -> DesktopRuntimeInfo {
     DesktopRuntimeInfo {
         product_name: "SeahorseStore".to_string(),
-        app_title: "海马智慧门店 (Seahorse Store) v1.0.4".to_string(),
+        app_title: format!("海马智慧门店 (Seahorse Store) v{}", env!("CARGO_PKG_VERSION")),
         version: env!("CARGO_PKG_VERSION").to_string(),
         identifier: "com.seahorse.desktop".to_string(),
         os: std::env::consts::OS.to_string(),
@@ -661,7 +663,7 @@ fn get_initial_locale() -> Option<String> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
         .setup(|app| {
             let _ = load_or_init_config();
             if let Err(err) = setup_system_tray(app.handle()) {
@@ -688,8 +690,22 @@ pub fn run() {
             show_main_window,
             get_initial_locale
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running SeahorseStore desktop application");
+        .build(tauri::generate_context!())
+        .expect("error while building SeahorseStore desktop application");
+
+    app.run(|app_handle, event| {
+        #[cfg(target_os = "macos")]
+        if let tauri::RunEvent::Reopen {
+            has_visible_windows,
+            ..
+        } = event
+        {
+            if !has_visible_windows {
+                focus_main_window(app_handle);
+            }
+        }
+        let _ = (app_handle, event);
+    });
 }
 
 #[cfg(test)]
@@ -745,7 +761,7 @@ mod tests {
         let info = get_desktop_runtime_info();
         assert_eq!(info.product_name, "SeahorseStore");
         assert_eq!(info.identifier, "com.seahorse.desktop");
-        assert_eq!(info.version, "1.0.4");
+        assert_eq!(info.version, env!("CARGO_PKG_VERSION"));
         assert!(!info.os.is_empty());
         assert!(!info.arch.is_empty());
     }

@@ -126,6 +126,24 @@ public class SeahorseStoreApplicationTests {
     @Autowired
     private com.seahorse.store.interfaces.web.JobApplicationController jobApplicationController;
 
+    @Autowired
+    private com.seahorse.store.interfaces.web.DashboardController dashboardController;
+
+    @Autowired
+    private com.seahorse.store.interfaces.web.MerchantStaffController merchantStaffController;
+
+    @Autowired
+    private com.seahorse.store.interfaces.web.StoreSpaceController storeSpaceController;
+
+    @Autowired
+    private com.seahorse.store.interfaces.web.MemberController memberController;
+
+    @Autowired
+    private com.seahorse.store.interfaces.web.NotificationController notificationController;
+
+    @Autowired
+    private com.seahorse.store.infrastructure.repository.TimeCardBucketRepository timeCardBucketRepository;
+
     @BeforeEach
     public void setUpSeedFixtures() {
         com.seahorse.store.context.TenantContext.set(
@@ -1056,6 +1074,145 @@ public class SeahorseStoreApplicationTests {
                 "跨租户访问T999资源应抛出403越权异常"
         );
         Assertions.assertEquals(403, crossTenantDenied.getCode());
+    }
+
+    @Test
+    @DisplayName("验证三期安全与契约加固：负金额扣款拦截、跨租户KPI/角色越权拦截、扫码点单、次卡核销与语音配置")
+    @Transactional(rollbackFor = Exception.class)
+    public void testRound3SecurityFinancialIntegrityAndClientContracts() {
+        // 1. 双轨储值与次卡严禁负数/零金额或负数次数刷余额
+        com.seahorse.store.domain.member.model.DualBalanceAccount dualAcc =
+                com.seahorse.store.domain.member.model.DualBalanceAccount.builder()
+                        .principalBalance(BigDecimal.valueOf(100))
+                        .giftBalance(BigDecimal.valueOf(20))
+                        .build();
+        Assertions.assertThrows(com.seahorse.store.common.ServiceException.class,
+                () -> dualAcc.deduct(BigDecimal.valueOf(-50), com.seahorse.store.domain.member.enums.DeductMode.PROPORTIONAL));
+        Assertions.assertThrows(com.seahorse.store.common.ServiceException.class,
+                () -> dualAcc.deduct(BigDecimal.ZERO, com.seahorse.store.domain.member.enums.DeductMode.PRINCIPAL_FIRST));
+        Assertions.assertThrows(com.seahorse.store.common.ServiceException.class,
+                () -> dualAcc.recharge(BigDecimal.valueOf(-10), BigDecimal.ZERO));
+
+        com.seahorse.store.domain.member.model.TimeCardBucket bucket = timeCardBucketRepository.save(
+                com.seahorse.store.domain.member.model.TimeCardBucket.builder()
+                        .tenantId("T001")
+                        .memberId(memberRepository.findByPhone("13800138001").orElseThrow().getId())
+                        .skuId(1001L)
+                        .skuName("精致洗吹10次卡")
+                        .totalTimes(10)
+                        .remainingTimes(5)
+                        .status("ACTIVE")
+                        .build()
+        );
+        Assertions.assertThrows(com.seahorse.store.common.ServiceException.class, () -> bucket.deductTimes(-2));
+
+        // 2. POST /api/member/time-card/deduct 正常核销次卡
+        java.util.Map<String, Object> tcReq = new java.util.HashMap<>();
+        tcReq.put("memberId", bucket.getMemberId());
+        tcReq.put("skuId", 1001L);
+        tcReq.put("count", 2);
+        var tcResp = memberController.deductTimeCard(tcReq);
+        Assertions.assertEquals(200, tcResp.getCode());
+        Assertions.assertEquals(3, tcResp.getData().getRemainingTimes());
+
+        // 3. POST /api/space/qr-order 顾客免登扫码点单（基于服务端价格核算）
+        ServiceSpace qrSpace = spaceRepository.save(ServiceSpace.builder()
+                .tenantId("T001")
+                .storeId("S001")
+                .spaceCode("QR01")
+                .spaceName("扫码测试雅座")
+                .spaceType(com.seahorse.store.domain.session.enums.SpaceType.TABLE)
+                .status(com.seahorse.store.domain.session.enums.SpaceStatus.IDLE)
+                .capacity(4)
+                .build());
+        Product srvProd = productRepository.findAll().stream()
+                .filter(p -> p.getPrice() != null && p.getPrice().compareTo(BigDecimal.ZERO) > 0)
+                .findFirst().orElseThrow();
+        com.seahorse.store.interfaces.web.StoreSpaceController.QrOrderRequest qrReq =
+                new com.seahorse.store.interfaces.web.StoreSpaceController.QrOrderRequest();
+        qrReq.setStoreId("S001");
+        qrReq.setSpaceId(qrSpace.getId());
+        qrReq.setCustomerName("扫码体验客");
+        qrReq.setItems(Collections.singletonList(
+                new com.seahorse.store.interfaces.web.StoreSpaceController.QrOrderItemReq(srvProd.getId(), 2, "少冰")
+        ));
+        com.seahorse.store.context.TenantContext.clear();
+        var qrResp = storeSpaceController.submitQrOrder(qrReq);
+        Assertions.assertEquals(200, qrResp.getCode());
+        Assertions.assertNotNull(qrResp.getData().get("sessionId"));
+
+        // 4. 公开商户自助注册即使伪造 FLAGSHIP 也必须强制降级为 TRIAL
+        com.seahorse.store.application.dto.vendor.MerchantRegisterCommand fakePaidCmd =
+                com.seahorse.store.application.dto.vendor.MerchantRegisterCommand.builder()
+                        .tenantName("公开越权套餐测试店")
+                        .adminUsername("forged_plan_boss")
+                        .adminPassword("123456")
+                        .adminRealName("测试老板")
+                        .contactPhone("13955556666")
+                        .plan(com.seahorse.store.domain.iam.enums.SubscriptionPlan.FLAGSHIP)
+                        .initialStoreName("越权体验店")
+                        .initialStoreIndustry(com.seahorse.store.domain.iam.enums.IndustryType.BEAUTY)
+                        .build();
+        var regResp = authController.registerMerchant(fakePaidCmd);
+        Assertions.assertEquals(200, regResp.getCode());
+        var forcedSub = tenantSubscriptionRepository.findByTenantId(regResp.getData().getTenantId()).orElseThrow();
+        Assertions.assertEquals(com.seahorse.store.domain.iam.enums.SubscriptionPlan.TRIAL, forcedSub.getPlan());
+
+        // 5. 切回普通收银员验证 voice-config 可访问，且跨租户 KPI / 提升为 PLATFORM_DEVELOPER 被 403 拦截
+        storeRepository.save(com.seahorse.store.domain.iam.model.Store.builder()
+                .tenantId("T999")
+                .storeId("S999")
+                .storeName("外部跨租户门店")
+                .industry(com.seahorse.store.domain.iam.enums.IndustryType.BEAUTY)
+                .status("ACTIVE")
+                .build());
+        com.seahorse.store.context.TenantContext.set(
+                com.seahorse.store.context.TenantContext.TenantInfo.builder()
+                        .userId(2L)
+                        .username("cashier01")
+                        .tenantId("T001")
+                        .storeId("S001")
+                        .role("CASHIER")
+                        .authenticated(true)
+                        .build()
+        );
+        var voiceResp = notificationController.getVoiceConfig();
+        Assertions.assertEquals(200, voiceResp.getCode());
+
+        com.seahorse.store.common.ServiceException kpiIdor = Assertions.assertThrows(
+                com.seahorse.store.common.ServiceException.class,
+                () -> dashboardController.getStats("S999")
+        );
+        Assertions.assertEquals(403, kpiIdor.getCode());
+
+        com.seahorse.store.context.TenantContext.set(
+                com.seahorse.store.context.TenantContext.TenantInfo.builder()
+                        .userId(1L)
+                        .username("manager")
+                        .tenantId("T001")
+                        .storeId("S001")
+                        .role("STORE_MANAGER")
+                        .authenticated(true)
+                        .build()
+        );
+        com.seahorse.store.domain.iam.model.Employee targetEmp = employeeRepository.save(
+                com.seahorse.store.domain.iam.model.Employee.builder()
+                        .tenantId("T001")
+                        .storeId("S001")
+                        .username("promote_target")
+                        .password(passwordEncoder.encode("123456"))
+                        .realName("测试员工")
+                        .role(com.seahorse.store.domain.iam.enums.EmployeeRole.CASHIER)
+                        .status("ACTIVE")
+                        .build()
+        );
+        com.seahorse.store.domain.iam.model.Employee escalatePayload = new com.seahorse.store.domain.iam.model.Employee();
+        escalatePayload.setRole(com.seahorse.store.domain.iam.enums.EmployeeRole.PLATFORM_DEVELOPER);
+        com.seahorse.store.common.ServiceException escalateErr = Assertions.assertThrows(
+                com.seahorse.store.common.ServiceException.class,
+                () -> merchantStaffController.updateStaff(targetEmp.getId(), escalatePayload)
+        );
+        Assertions.assertEquals(403, escalateErr.getCode());
     }
 
     private void executeSqlScript(Connection conn, String rawSql) throws Exception {

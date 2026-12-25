@@ -242,20 +242,28 @@ class _LeaveManagementViewState extends State<LeaveManagementView> with SingleTi
   }
 
   Widget _buildMyLeaveTab(List<LeaveApplicationModel> leaves, AuthProvider auth) {
+    final surface = context.appSurface;
     if (leaves.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
+      return RefreshIndicator(
+        onRefresh: _loadData,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 80),
           children: [
-            Icon(Icons.event_busy_outlined, size: 64, color: Colors.grey.shade400),
-            const SizedBox(height: 12),
-            const Text('暂无请假申请记录', style: TextStyle(color: AppColors.textSecondary, fontSize: 15)),
-            const SizedBox(height: 16),
-            ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
-              icon: const Icon(Icons.add, color: Colors.white),
-              label: const Text('发起新请假', style: TextStyle(color: Colors.white)),
-              onPressed: () => _openApplyLeaveDialog(auth),
+            Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Icons.event_busy_outlined, size: 64, color: surface.textMuted),
+                const SizedBox(height: 12),
+                Text('暂无请假申请记录', style: TextStyle(color: surface.textSecondary, fontSize: 15)),
+                const SizedBox(height: 16),
+                ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
+                  icon: const Icon(Icons.add, color: Colors.white),
+                  label: const Text('发起新请假', style: TextStyle(color: Colors.white)),
+                  onPressed: () => _openApplyLeaveDialog(auth),
+                ),
+              ],
             ),
           ],
         ),
@@ -265,6 +273,7 @@ class _LeaveManagementViewState extends State<LeaveManagementView> with SingleTi
     return RefreshIndicator(
       onRefresh: _loadData,
       child: ListView.builder(
+        physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 80),
         itemCount: leaves.length,
         itemBuilder: (ctx, index) {
@@ -306,13 +315,20 @@ class _LeaveManagementViewState extends State<LeaveManagementView> with SingleTi
         ),
         Divider(height: 1, thickness: 1, color: surface.border),
         Expanded(
-          child: filtered.isEmpty
-              ? Center(
-                  child: Text('暂无相关审批记录', style: TextStyle(color: surface.textMuted, fontSize: 14)),
-                )
-              : RefreshIndicator(
-                  onRefresh: _loadData,
-                  child: ListView.builder(
+          child: RefreshIndicator(
+            onRefresh: _loadData,
+            child: filtered.isEmpty
+                ? ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.symmetric(vertical: 100),
+                    children: [
+                      Center(
+                        child: Text('暂无相关审批记录', style: TextStyle(color: surface.textMuted, fontSize: 14)),
+                      ),
+                    ],
+                  )
+                : ListView.builder(
+                    physics: const AlwaysScrollableScrollPhysics(),
                     padding: const EdgeInsets.fromLTRB(16, 14, 16, 80),
                     itemCount: filtered.length,
                     itemBuilder: (ctx, index) {
@@ -320,7 +336,7 @@ class _LeaveManagementViewState extends State<LeaveManagementView> with SingleTi
                       return _buildLeaveCard(item, isMyLeave: false, auth: auth);
                     },
                   ),
-                ),
+          ),
         ),
       ],
     );
@@ -577,8 +593,11 @@ class _LeaveManagementViewState extends State<LeaveManagementView> with SingleTi
     DateTime endDate = DateTime.now().add(const Duration(days: 1));
     TimeOfDay endTime = const TimeOfDay(hour: 18, minute: 0);
     final reasonCtrl = TextEditingController();
+    final daysCtrl = TextEditingController(text: '1.0');
+    final hoursCtrl = TextEditingController(text: '8.0');
     double totalDays = 1.0;
     double totalHours = 8.0;
+    bool isSubmitting = false;
 
     showModalBottomSheet(
       context: context,
@@ -586,16 +605,17 @@ class _LeaveManagementViewState extends State<LeaveManagementView> with SingleTi
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (ctx) {
         return StatefulBuilder(
-          builder: (context, setSheetState) {
-            final startStr = '${DateFormat('yyyy-MM-dd').format(startDate)} ${startTime.format(context)}';
-            final endStr = '${DateFormat('yyyy-MM-dd').format(endDate)} ${endTime.format(context)}';
+          builder: (sheetCtx, setSheetState) {
+            final surface = sheetCtx.appSurface;
+            final startStr = '${DateFormat('yyyy-MM-dd').format(startDate)} ${startTime.format(sheetCtx)}';
+            final endStr = '${DateFormat('yyyy-MM-dd').format(endDate)} ${endTime.format(sheetCtx)}';
 
             return Padding(
               padding: EdgeInsets.only(
                 left: 20,
                 right: 20,
                 top: 20,
-                bottom: MediaQuery.of(context).viewInsets.bottom + 20,
+                bottom: MediaQuery.of(sheetCtx).viewInsets.bottom + 20,
               ),
               child: SingleChildScrollView(
                 child: Column(
@@ -605,14 +625,14 @@ class _LeaveManagementViewState extends State<LeaveManagementView> with SingleTi
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text('📝 员工请假申请单', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                        IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(ctx)),
+                        Text('员工请假申请单', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: surface.textPrimary)),
+                        IconButton(icon: const Icon(Icons.close), onPressed: isSubmitting ? null : () => Navigator.pop(ctx)),
                       ],
                     ),
                     const SizedBox(height: 12),
 
                     // 请假类型选择
-                    const Text('请假类型 *', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+                    Text('请假类型 *', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: surface.textPrimary)),
                     const SizedBox(height: 6),
                     Wrap(
                       spacing: 8,
@@ -629,22 +649,30 @@ class _LeaveManagementViewState extends State<LeaveManagementView> with SingleTi
                     const SizedBox(height: 16),
 
                     // 开始时间选择
-                    const Text('请假开始时间 *', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+                    Text('请假开始时间 *', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: surface.textPrimary)),
                     const SizedBox(height: 6),
                     InkWell(
                       onTap: () async {
                         final pickedDate = await showDatePicker(
-                          context: context,
+                          context: sheetCtx,
                           initialDate: startDate,
                           firstDate: DateTime.now().subtract(const Duration(days: 7)),
                           lastDate: DateTime.now().add(const Duration(days: 90)),
                         );
-                        if (pickedDate != null) {
-                          final pickedTime = await showTimePicker(context: context, initialTime: startTime);
-                          if (pickedTime != null) {
+                        if (pickedDate != null && sheetCtx.mounted) {
+                          final pickedTime = await showTimePicker(context: sheetCtx, initialTime: startTime);
+                          if (pickedTime != null && sheetCtx.mounted) {
                             setSheetState(() {
                               startDate = pickedDate;
                               startTime = pickedTime;
+                              if (endDate.isBefore(startDate)) {
+                                endDate = startDate;
+                              }
+                              final diff = endDate.difference(startDate).inDays;
+                              totalDays = diff <= 0 ? 1.0 : (diff + 1).toDouble();
+                              totalHours = totalDays * 8.0;
+                              daysCtrl.text = totalDays.toString();
+                              hoursCtrl.text = totalHours.toString();
                             });
                           }
                         }
@@ -652,13 +680,14 @@ class _LeaveManagementViewState extends State<LeaveManagementView> with SingleTi
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                         decoration: BoxDecoration(
-                          border: Border.all(color: const Color(0xFFCBD5E1)),
+                          color: surface.surfaceMuted,
+                          border: Border.all(color: surface.border),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text(startStr, style: const TextStyle(fontSize: 13)),
+                            Text(startStr, style: TextStyle(fontSize: 13, color: surface.textPrimary)),
                             const Icon(Icons.calendar_today, size: 16, color: AppColors.primary),
                           ],
                         ),
@@ -667,25 +696,28 @@ class _LeaveManagementViewState extends State<LeaveManagementView> with SingleTi
                     const SizedBox(height: 14),
 
                     // 结束时间选择
-                    const Text('请假结束时间 *', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+                    Text('请假结束时间 *', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: surface.textPrimary)),
                     const SizedBox(height: 6),
                     InkWell(
                       onTap: () async {
+                        final safeInitialEnd = endDate.isBefore(startDate) ? startDate : endDate;
                         final pickedDate = await showDatePicker(
-                          context: context,
-                          initialDate: endDate,
+                          context: sheetCtx,
+                          initialDate: safeInitialEnd,
                           firstDate: startDate,
                           lastDate: DateTime.now().add(const Duration(days: 90)),
                         );
-                        if (pickedDate != null) {
-                          final pickedTime = await showTimePicker(context: context, initialTime: endTime);
-                          if (pickedTime != null) {
+                        if (pickedDate != null && sheetCtx.mounted) {
+                          final pickedTime = await showTimePicker(context: sheetCtx, initialTime: endTime);
+                          if (pickedTime != null && sheetCtx.mounted) {
                             setSheetState(() {
                               endDate = pickedDate;
                               endTime = pickedTime;
                               final diff = endDate.difference(startDate).inDays;
                               totalDays = diff <= 0 ? 1.0 : (diff + 1).toDouble();
                               totalHours = totalDays * 8.0;
+                              daysCtrl.text = totalDays.toString();
+                              hoursCtrl.text = totalHours.toString();
                             });
                           }
                         }
@@ -693,13 +725,14 @@ class _LeaveManagementViewState extends State<LeaveManagementView> with SingleTi
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                         decoration: BoxDecoration(
-                          border: Border.all(color: const Color(0xFFCBD5E1)),
+                          color: surface.surfaceMuted,
+                          border: Border.all(color: surface.border),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text(endStr, style: const TextStyle(fontSize: 13)),
+                            Text(endStr, style: TextStyle(fontSize: 13, color: surface.textPrimary)),
                             const Icon(Icons.calendar_today, size: 16, color: AppColors.primary),
                           ],
                         ),
@@ -714,13 +747,16 @@ class _LeaveManagementViewState extends State<LeaveManagementView> with SingleTi
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text('请假天数 (天)', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                              Text('请假天数 (天)', style: TextStyle(fontSize: 12, color: surface.textSecondary)),
                               const SizedBox(height: 4),
-                              TextFormField(
-                                initialValue: totalDays.toString(),
-                                keyboardType: TextInputType.number,
+                              TextField(
+                                controller: daysCtrl,
+                                keyboardType: const TextInputType.numberWithOptions(decimal: true),
                                 decoration: const InputDecoration(border: OutlineInputBorder(), isDense: true),
-                                onChanged: (v) => totalDays = double.tryParse(v) ?? totalDays,
+                                onChanged: (v) {
+                                  final parsed = double.tryParse(v);
+                                  if (parsed != null && parsed > 0) totalDays = parsed;
+                                },
                               ),
                             ],
                           ),
@@ -730,13 +766,16 @@ class _LeaveManagementViewState extends State<LeaveManagementView> with SingleTi
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text('换算工时 (小时)', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                              Text('换算工时 (小时)', style: TextStyle(fontSize: 12, color: surface.textSecondary)),
                               const SizedBox(height: 4),
-                              TextFormField(
-                                initialValue: totalHours.toString(),
-                                keyboardType: TextInputType.number,
+                              TextField(
+                                controller: hoursCtrl,
+                                keyboardType: const TextInputType.numberWithOptions(decimal: true),
                                 decoration: const InputDecoration(border: OutlineInputBorder(), isDense: true),
-                                onChanged: (v) => totalHours = double.tryParse(v) ?? totalHours,
+                                onChanged: (v) {
+                                  final parsed = double.tryParse(v);
+                                  if (parsed != null && parsed > 0) totalHours = parsed;
+                                },
                               ),
                             ],
                           ),
@@ -746,7 +785,7 @@ class _LeaveManagementViewState extends State<LeaveManagementView> with SingleTi
                     const SizedBox(height: 14),
 
                     // 请假事由
-                    const Text('请假具体事由 *', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+                    Text('请假具体事由 *', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: surface.textPrimary)),
                     const SizedBox(height: 6),
                     TextField(
                       controller: reasonCtrl,
@@ -763,34 +802,34 @@ class _LeaveManagementViewState extends State<LeaveManagementView> with SingleTi
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF1F5F9),
+                        color: surface.surfaceMuted,
                         borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                        border: Border.all(color: surface.border),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Row(
+                          Row(
                             children: [
-                              Icon(Icons.account_tree_outlined, size: 16, color: AppColors.primary),
-                              SizedBox(width: 6),
-                              Text('请假审批流程节点链路', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF1E293B))),
+                              const Icon(Icons.account_tree_outlined, size: 16, color: AppColors.primary),
+                              const SizedBox(width: 6),
+                              Text('请假审批流程节点链路', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: surface.textPrimary)),
                             ],
                           ),
                           const SizedBox(height: 10),
-                            Row(
-                              children: [
-                                _buildStepBadge('1. 提交申请', '员工发起', true),
-                                const Icon(Icons.arrow_forward_ios, size: 11, color: Colors.grey),
-                                _buildStepBadge('2. 门店初审', '门店店长', false),
-                                const Icon(Icons.arrow_forward_ios, size: 11, color: Colors.grey),
-                                _buildStepBadge('3. 归档生效', '人事备案', false),
-                              ],
-                            ),
+                          Row(
+                            children: [
+                              _buildStepBadge('1. 提交申请', '员工发起', true),
+                              Icon(Icons.arrow_forward_ios, size: 11, color: surface.textMuted),
+                              _buildStepBadge('2. 门店初审', '门店店长', false),
+                              Icon(Icons.arrow_forward_ios, size: 11, color: surface.textMuted),
+                              _buildStepBadge('3. 归档生效', '人事备案', false),
+                            ],
+                          ),
                           const SizedBox(height: 8),
-                          const Text(
-                            '📌 规则说明：提交后将流转至店长审批队列，发起人本人不可审批自己的请假单。',
-                            style: TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                          Text(
+                            '规则说明：提交后将流转至店长审批队列，发起人本人不可审批自己的请假单。',
+                            style: TextStyle(fontSize: 11, color: surface.textSecondary),
                           ),
                         ],
                       ),
@@ -806,49 +845,56 @@ class _LeaveManagementViewState extends State<LeaveManagementView> with SingleTi
                           backgroundColor: AppColors.primary,
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                         ),
-                        onPressed: () async {
-                          final reason = reasonCtrl.text.trim();
-                          if (reason.isEmpty) {
-                            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('请填写请假事由')));
-                            return;
-                          }
-                          Navigator.pop(ctx);
-                          try {
-                            final myPhone = auth.username.trim();
-                            final myName = auth.realName.trim().isNotEmpty ? auth.realName.trim() : myPhone;
-                            final created = await _leaveService.applyLeave(
-                              staffId: 1,
-                              staffName: myName,
-                              phone: myPhone,
-                              postName: auth.role == 'STORE_MANAGER' ? '店长' : '专业技师',
-                              department: '门店服务部',
-                              leaveType: selectedType,
-                              startTime: startStr,
-                              endTime: endStr,
-                              totalHours: totalHours,
-                              totalDays: totalDays,
-                              reason: reason,
-                            );
-                            if (mounted) {
-                              setState(() {
-                                _allLeaves.removeWhere((l) => l.id == created.id);
-                                _allLeaves.insert(0, created);
-                              });
-                              if (_isManager(auth)) {
-                                _tabController.animateTo(0);
-                              }
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text('🎉 请假申请已提交，等待主管审批！'), backgroundColor: AppColors.success),
-                              );
-                              await _loadData();
-                            }
-                          } catch (e) {
-                            if (mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('提交失败: $e')));
-                            }
-                          }
-                        },
-                        child: const Text('立即提交审批', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.white)),
+                        onPressed: isSubmitting
+                            ? null
+                            : () async {
+                                final reason = reasonCtrl.text.trim();
+                                if (reason.isEmpty) {
+                                  AppFeedback.warning(context, '请填写请假事由');
+                                  return;
+                                }
+                                final parsedDays = double.tryParse(daysCtrl.text.trim()) ?? totalDays;
+                                final parsedHours = double.tryParse(hoursCtrl.text.trim()) ?? totalHours;
+                                setSheetState(() => isSubmitting = true);
+                                try {
+                                  final myPhone = auth.username.trim();
+                                  final myName = auth.realName.trim().isNotEmpty ? auth.realName.trim() : myPhone;
+                                  final created = await _leaveService.applyLeave(
+                                    staffId: auth.userId ?? 1,
+                                    staffName: myName,
+                                    phone: myPhone,
+                                    postName: auth.role == 'STORE_MANAGER' ? '店长' : '专业技师',
+                                    department: '门店服务部',
+                                    leaveType: selectedType,
+                                    startTime: startStr,
+                                    endTime: endStr,
+                                    totalHours: parsedHours > 0 ? parsedHours : 8.0,
+                                    totalDays: parsedDays > 0 ? parsedDays : 1.0,
+                                    reason: reason,
+                                  );
+                                  if (ctx.mounted) Navigator.pop(ctx);
+                                  if (mounted) {
+                                    setState(() {
+                                      _allLeaves.removeWhere((l) => l.id == created.id);
+                                      _allLeaves.insert(0, created);
+                                    });
+                                    if (_isManager(auth)) {
+                                      _tabController.animateTo(0);
+                                    }
+                                    AppFeedback.success(context, '请假申请已提交，等待主管审批');
+                                    await _loadData();
+                                  }
+                                } catch (e) {
+                                  if (sheetCtx.mounted) setSheetState(() => isSubmitting = false);
+                                  if (mounted) {
+                                    AppFeedback.error(context, '提交失败：${e.toString().replaceFirst("Exception: ", "")}');
+                                  }
+                                }
+                              },
+                        child: Text(
+                          isSubmitting ? '正在提交...' : '立即提交审批',
+                          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.white),
+                        ),
                       ),
                     ),
                   ],
@@ -861,40 +907,44 @@ class _LeaveManagementViewState extends State<LeaveManagementView> with SingleTi
     ).whenComplete(() {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         reasonCtrl.dispose();
+        daysCtrl.dispose();
+        hoursCtrl.dispose();
       });
     });
   }
 
   Widget _buildTypeOption(String label, String value, String current, Function(String) onSelect) {
+    final surface = context.appSurface;
     final isSelected = current == value;
     return ChoiceChip(
-      label: Text(label, style: TextStyle(color: isSelected ? Colors.white : const Color(0xFF334155), fontSize: 12)),
+      label: Text(label, style: TextStyle(color: isSelected ? Colors.white : surface.textPrimary, fontSize: 12)),
       selected: isSelected,
       selectedColor: AppColors.primary,
-      backgroundColor: const Color(0xFFF1F5F9),
+      backgroundColor: surface.surfaceMuted,
       onSelected: (_) => onSelect(value),
     );
   }
 
   Widget _buildStepBadge(String title, String sub, bool isCurrent) {
+    final surface = context.appSurface;
     return Expanded(
       child: Column(
         children: [
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
             decoration: BoxDecoration(
-              color: isCurrent ? AppColors.primary : Colors.white,
+              color: isCurrent ? AppColors.primary : surface.surface,
               borderRadius: BorderRadius.circular(4),
-              border: Border.all(color: isCurrent ? AppColors.primary : Colors.grey.shade300),
+              border: Border.all(color: isCurrent ? AppColors.primary : surface.border),
             ),
             child: Text(
               title,
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: isCurrent ? Colors.white : const Color(0xFF334155)),
+              style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: isCurrent ? Colors.white : surface.textPrimary),
             ),
           ),
           const SizedBox(height: 2),
-          Text(sub, textAlign: TextAlign.center, style: const TextStyle(fontSize: 9, color: Color(0xFF64748B))),
+          Text(sub, textAlign: TextAlign.center, style: TextStyle(fontSize: 9, color: surface.textMuted)),
         ],
       ),
     );
@@ -938,12 +988,12 @@ class _LeaveManagementViewState extends State<LeaveManagementView> with SingleTi
                     staffName: auth.realName.isNotEmpty ? auth.realName : auth.username,
                     reason: reason,
                   );
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('✓ 请假申请已撤回'), backgroundColor: AppColors.success),
-                  );
+                  if (!mounted) return;
+                  AppFeedback.success(context, '请假申请已撤回');
                   _loadData();
                 } catch (e) {
-                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('撤回失败: $e')));
+                  if (!mounted) return;
+                  AppFeedback.error(context, '撤回失败：${e.toString().replaceFirst("Exception: ", "")}');
                 }
               },
               child: const Text('确认撤回', style: TextStyle(color: Colors.white)),
@@ -1035,12 +1085,12 @@ class _LeaveManagementViewState extends State<LeaveManagementView> with SingleTi
                               totalDays: totalDays,
                               reason: newReason,
                             );
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('✓ 申请已重新提交审批'), backgroundColor: AppColors.success),
-                            );
+                            if (!mounted) return;
+                            AppFeedback.success(context, '申请已重新提交审批');
                             _loadData();
                           } catch (e) {
-                            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('提交失败: $e')));
+                            if (!mounted) return;
+                            AppFeedback.error(context, '提交失败：${e.toString().replaceFirst("Exception: ", "")}');
                           }
                         },
                         child: const Text('确认并重新提交', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
@@ -1133,15 +1183,16 @@ class _LeaveManagementViewState extends State<LeaveManagementView> with SingleTi
                     approver: approverStr,
                     auditNotes: notes,
                   );
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(isApprove ? '🎉 已同意该请假申请' : '✓ 已驳回该请假申请'),
-                      backgroundColor: isApprove ? AppColors.success : AppColors.error,
-                    ),
-                  );
+                  if (!mounted) return;
+                  if (isApprove) {
+                    AppFeedback.success(context, '已同意该请假申请');
+                  } else {
+                    AppFeedback.warning(context, '已驳回该请假申请');
+                  }
                   _loadData();
                 } catch (e) {
-                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('审批操作失败: $e')));
+                  if (!mounted) return;
+                  AppFeedback.error(context, '审批操作失败：${e.toString().replaceFirst("Exception: ", "")}');
                 }
               },
               child: Text(isApprove ? '确认同意' : '确认驳回', style: const TextStyle(color: Colors.white)),

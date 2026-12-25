@@ -650,8 +650,8 @@
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="rechargeModalVisible = false">取消</el-button>
-        <el-button type="primary" @click="handleConfirmRecharge">确认入账</el-button>
+        <el-button @click="rechargeModalVisible = false" :disabled="submittingRecharge">取消</el-button>
+        <el-button type="primary" :loading="submittingRecharge" @click="handleConfirmRecharge">确认入账</el-button>
       </template>
     </el-dialog>
 
@@ -672,8 +672,8 @@
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="passwordModalVisible = false">取消</el-button>
-        <el-button type="primary" @click="handleSavePassword">保存设置</el-button>
+        <el-button @click="passwordModalVisible = false" :disabled="submittingPassword">取消</el-button>
+        <el-button type="primary" :loading="submittingPassword" @click="handleSavePassword">保存设置</el-button>
       </template>
     </el-dialog>
 
@@ -692,8 +692,8 @@
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="pointsModalVisible = false">取消</el-button>
-        <el-button type="primary" @click="handleConfirmPoints">确认调整</el-button>
+        <el-button @click="pointsModalVisible = false" :disabled="submittingPoints">取消</el-button>
+        <el-button type="primary" :loading="submittingPoints" @click="handleConfirmPoints">确认调整</el-button>
       </template>
     </el-dialog>
 
@@ -712,8 +712,8 @@
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="rewardModalVisible = false">取消</el-button>
-        <el-button type="primary" @click="handleConfirmReward">确认调整</el-button>
+        <el-button @click="rewardModalVisible = false" :disabled="submittingReward">取消</el-button>
+        <el-button type="primary" :loading="submittingReward" @click="handleConfirmReward">确认调整</el-button>
       </template>
     </el-dialog>
 
@@ -1321,7 +1321,14 @@ const openRechargeModal = () => {
   rechargeModalVisible.value = true
 }
 
+const submittingRecharge = ref(false)
 const handleConfirmRecharge = async () => {
+  if (submittingRecharge.value) return
+  if ((Number(rechargeForm.value.principalAmount) || 0) <= 0 && (Number(rechargeForm.value.giftAmount) || 0) <= 0) {
+    ElMessage.warning('充值本金或赠金必须大于 0')
+    return
+  }
+  submittingRecharge.value = true
   try {
     await rechargeMemberApi(rechargeForm.value)
     ElMessage.success('储值充值成功')
@@ -1330,11 +1337,14 @@ const handleConfirmRecharge = async () => {
     await loadMemberData()
   } catch (e) {
     console.error(e)
+  } finally {
+    submittingRecharge.value = false
   }
 }
 
 // 扣卡密码
 const passwordModalVisible = ref(false)
+const submittingPassword = ref(false)
 const passwordForm = ref({ password: '', enabled: false })
 const openPasswordModal = () => {
   passwordForm.value.password = ''
@@ -1342,10 +1352,12 @@ const openPasswordModal = () => {
   passwordModalVisible.value = true
 }
 const handleSavePassword = async () => {
+  if (submittingPassword.value) return
   if (passwordForm.value.enabled && !passwordForm.value.password.trim() && !memberForm.value.hasCardPassword) {
     ElMessage.warning('首次开启扣卡密码验证时请输入6位数字密码')
     return
   }
+  submittingPassword.value = true
   try {
     const payload: any = { enabled: passwordForm.value.enabled }
     if (passwordForm.value.password.trim()) {
@@ -1360,36 +1372,48 @@ const handleSavePassword = async () => {
     passwordModalVisible.value = false
   } catch (e) {
     console.error(e)
+  } finally {
+    submittingPassword.value = false
   }
 }
 
 // 积分
 const pointsModalVisible = ref(false)
+const submittingPoints = ref(false)
 const pointsForm = ref({ pointsDelta: 100, reason: '' })
 const openPointsModal = () => { pointsModalVisible.value = true }
 const handleConfirmPoints = async () => {
+  if (submittingPoints.value) return
+  submittingPoints.value = true
   try {
     await adjustMemberPointsApi(memberId.value, pointsForm.value)
     ElMessage.success('积分调整成功')
     pointsModalVisible.value = false
-    loadMemberData()
+    await loadMemberData()
   } catch (e) {
     console.error(e)
+  } finally {
+    submittingPoints.value = false
   }
 }
 
 // 奖励金
 const rewardModalVisible = ref(false)
+const submittingReward = ref(false)
 const rewardForm = ref({ rewardDelta: 50, reason: '' })
 const openRewardModal = () => { rewardModalVisible.value = true }
 const handleConfirmReward = async () => {
+  if (submittingReward.value) return
+  submittingReward.value = true
   try {
     await adjustMemberRewardsApi(memberId.value, rewardForm.value)
     ElMessage.success('奖励金调整成功')
     rewardModalVisible.value = false
-    loadMemberData()
+    await loadMemberData()
   } catch (e) {
     console.error(e)
+  } finally {
+    submittingReward.value = false
   }
 }
 

@@ -1,7 +1,9 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:seahorse_app/core/constants/constants.dart';
+import 'package:seahorse_app/core/network/api_client.dart';
 import 'package:seahorse_app/core/theme/app_theme.dart';
 import 'package:seahorse_app/core/theme/theme_controller.dart';
 import 'package:seahorse_app/core/utils/platform_info.dart';
@@ -15,6 +17,7 @@ import 'package:seahorse_app/providers/space_provider.dart';
 import 'package:seahorse_app/providers/store_provider.dart';
 import 'package:seahorse_app/views/cashier/checkout_dialog.dart';
 import 'package:seahorse_app/views/cashier/receipt_dialog.dart';
+import 'package:seahorse_app/views/members/member_create_dialog.dart';
 import 'package:seahorse_app/views/members/member_recharge_dialog.dart';
 import 'package:seahorse_app/widgets/app_skeleton.dart';
 import 'package:seahorse_app/widgets/metric_card.dart';
@@ -189,7 +192,7 @@ void main() {
     test('8. PlatformInfoUtils reports unified current version string', () {
       final full = PlatformInfoUtils.getFullVersionString();
       expect(full, contains('v${PlatformInfoUtils.currentVersion}'));
-      expect(PlatformInfoUtils.currentVersion, '1.0.4');
+      expect(PlatformInfoUtils.currentVersion, '1.0.5');
     });
 
     testWidgets('9. CheckoutDialog renders cleanly in dark mode on 360dp phone with walk-in option',
@@ -249,6 +252,77 @@ void main() {
       await tester.tap(find.text('充 2000 送 350'));
       await tester.pump();
       expect(find.textContaining('2,350'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    test('11. CashierProvider applies dual service/product member discount accurately', () {
+      final cashier = CashierProvider();
+      final goldMember = MemberModel.fromJson({
+        'id': 8,
+        'memberNo': 'HM880008',
+        'name': '黄金会员',
+        'phone': '13800000008',
+        'level': 'GOLD',
+        'balance': 500,
+      });
+      expect(goldMember.discountRate, 0.90);
+      expect(goldMember.productDiscountRate, 0.95);
+
+      cashier.addToCart(ProductModel(
+        id: 1,
+        productCode: 'SRV01',
+        title: '肩颈SPA',
+        category: '服务',
+        price: 100.0,
+        type: 'SERVICE',
+      ));
+      cashier.addToCart(ProductModel(
+        id: 2,
+        productCode: 'PRD01',
+        title: '护发精油',
+        category: '零售',
+        price: 100.0,
+        type: 'PHYSICAL',
+      ));
+      cashier.setDiscountRate(goldMember.discountRate, productRate: goldMember.productDiscountRate);
+
+      expect(cashier.rawTotalAmount, 200.0);
+      expect(cashier.payableAmount, 185.0);
+      expect(cashier.discountAmount, 15.0);
+    });
+
+    test('12. ApiClient.isSuccess rejects HTTP 200 with business error code', () {
+      final req = RequestOptions(path: '/test');
+      final okResp = Response(requestOptions: req, statusCode: 200, data: {'code': 200, 'data': {}});
+      final errResp = Response(requestOptions: req, statusCode: 200, data: {'code': 403, 'message': '权限不足'});
+
+      expect(ApiClient.isSuccess(okResp), isTrue);
+      expect(ApiClient.isSuccess(errResp), isFalse);
+      expect(ApiClient.extractErrorMessage(errResp), '权限不足');
+    });
+
+    testWidgets('13. MemberCreateDialog renders cleanly in dark mode on 360dp phone',
+        (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(360, 780);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider<MemberProvider>(create: (_) => MemberProvider()),
+            ChangeNotifierProvider<StoreProvider>(create: (_) => StoreProvider()),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.darkTheme,
+            home: const Scaffold(body: MemberCreateDialog()),
+          ),
+        ),
+      );
+
+      expect(find.text('新建会员建档'), findsOneWidget);
+      expect(find.text('确认办理开卡'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });

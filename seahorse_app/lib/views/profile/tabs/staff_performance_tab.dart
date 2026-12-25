@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../core/constants/constants.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../models/staff_model.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/store_provider.dart';
 import '../../../providers/space_provider.dart';
@@ -48,17 +50,19 @@ class _StaffPerformanceTabState extends State<StaffPerformanceTab> {
         _staffService.getStaffList(storeId: store.currentStoreId),
       ]);
       final list = results[0] as List<Map<String, dynamic>>;
-      final staffList = results[1] as List;
+      final staffList = results[1] as List<StaffModel>;
       int? matchedId;
       bool? matchedDuty;
-      for (final dynamic item in staffList) {
-        final sUsername = (item.username ?? '').toString();
-        final sPhone = (item.phone ?? '').toString();
-        final sRealName = (item.realName ?? '').toString();
-        if ((auth.username.isNotEmpty && (sUsername == auth.username || sPhone == auth.username)) ||
-            (auth.realName.isNotEmpty && sRealName == auth.realName)) {
-          matchedId = item.id as int?;
-          final st = (item.status ?? 'ACTIVE').toString().toUpperCase();
+      for (final item in staffList) {
+        final sPhone = item.phone.trim();
+        final sStaffNo = item.staffNo.trim();
+        final sRealName = item.realName.trim();
+        final sNickname = (item.nickname ?? '').trim();
+        if ((auth.userId != null && item.id == auth.userId) ||
+            (auth.username.isNotEmpty && (sPhone == auth.username || sStaffNo == auth.username)) ||
+            (auth.realName.isNotEmpty && (sRealName == auth.realName || sNickname == auth.realName))) {
+          matchedId = item.id;
+          final st = item.status.toUpperCase();
           matchedDuty = st != 'REST' && st != 'OFF_DUTY' && st != 'DISABLED' && st != 'INACTIVE';
           break;
         }
@@ -87,6 +91,8 @@ class _StaffPerformanceTabState extends State<StaffPerformanceTab> {
     final auth = context.watch<AuthProvider>();
     final store = context.watch<StoreProvider>();
     final spaceProv = context.watch<SpaceProvider>();
+    final surface = context.appSurface;
+    final isDark = context.isDarkTheme;
     final displayName = auth.realName.isNotEmpty ? auth.realName : '在册员工 (我)';
     final roleName = auth.role == 'TECHNICIAN'
         ? '专业技师'
@@ -194,24 +200,33 @@ class _StaffPerformanceTabState extends State<StaffPerformanceTab> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Row(
-                          children: [
-                            Icon(
-                              _isOnDuty ? Icons.check_circle : Icons.pause_circle_outline,
-                              color: _isOnDuty ? Colors.green : Colors.amber,
-                              size: 20,
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              _isOnDuty ? '当前在岗状态：🟢 空闲待工 (随时可排班接单)' : '当前在岗状态：🟡 暂离休息 (暂不排单)',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: _isOnDuty ? Colors.green.shade800 : Colors.amber.shade900,
+                        Expanded(
+                          child: Row(
+                            children: [
+                              Icon(
+                                _isOnDuty ? Icons.check_circle : Icons.pause_circle_outline,
+                                color: _isOnDuty ? Colors.green : Colors.amber,
+                                size: 20,
                               ),
-                            ),
-                          ],
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  _isOnDuty ? '当前在岗：空闲待工 (随时可接单)' : '当前在岗：暂离休息 (暂不排单)',
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: _isOnDuty
+                                        ? (isDark ? const Color(0xFF4ADE80) : Colors.green.shade800)
+                                        : (isDark ? const Color(0xFFFCD34D) : Colors.amber.shade900),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
+                        const SizedBox(width: 8),
                         Switch(
                           value: _isOnDuty,
                           activeColor: Colors.green,
@@ -263,37 +278,46 @@ class _StaffPerformanceTabState extends State<StaffPerformanceTab> {
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFFFFFBEB), Color(0xFFFEF3C7)],
+                gradient: LinearGradient(
+                  colors: isDark
+                      ? [const Color(0xFF451A03).withOpacity(0.55), const Color(0xFF78350F).withOpacity(0.35)]
+                      : const [Color(0xFFFFFBEB), Color(0xFFFEF3C7)],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: const Color(0xFFFDE68A)),
+                border: Border.all(color: isDark ? const Color(0xFFD97706).withOpacity(0.45) : const Color(0xFFFDE68A)),
               ),
               child: Row(
                 children: [
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFD97706).withOpacity(0.15),
+                      color: const Color(0xFFD97706).withOpacity(0.18),
                       shape: BoxShape.circle,
                     ),
                     child: const Icon(Icons.pin_drop, color: Color(0xFFD97706), size: 24),
                   ),
                   const SizedBox(width: 12),
-                  const Expanded(
+                  Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          '📍 门店高精度定位考勤打卡',
-                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Color(0xFF92400E)),
+                          '门店高精度定位考勤打卡',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.bold,
+                            color: isDark ? const Color(0xFFFDE68A) : const Color(0xFF92400E),
+                          ),
                         ),
-                        SizedBox(height: 3),
+                        const SizedBox(height: 3),
                         Text(
                           '有效半径 500米 · 支持上下班与外勤报备',
-                          style: TextStyle(fontSize: 11, color: Color(0xFFB45309)),
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: isDark ? const Color(0xFFFCD34D) : const Color(0xFFB45309),
+                          ),
                         ),
                       ],
                     ),
@@ -323,9 +347,9 @@ class _StaffPerformanceTabState extends State<StaffPerformanceTab> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text(
-                  '💼 今日真实业绩与提成看板',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                Text(
+                  '今日真实业绩与提成看板',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: surface.textPrimary),
                 ),
                 if (_isLoadingCommissions)
                   const SizedBox(
@@ -427,7 +451,7 @@ class _StaffPerformanceTabState extends State<StaffPerformanceTab> {
                       Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: AppColors.background,
+                          color: surface.surfaceMuted,
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: Row(
@@ -440,12 +464,12 @@ class _StaffPerformanceTabState extends State<StaffPerformanceTab> {
                                 children: [
                                   Text(
                                     '${activeServingSpace.spaceName} (${activeServingSpace.floorZone})',
-                                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: surface.textPrimary),
                                   ),
                                   const SizedBox(height: 3),
                                   Text(
                                     '顾客: ${activeServingSpace.currentCustomerName ?? "现场到店客户"} · 已上钟 ${activeServingSpace.servedMinutes} 分钟 · 消费账单 ¥${activeServingSpace.currentBillAmount.toStringAsFixed(2)}',
-                                    style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+                                    style: TextStyle(fontSize: 11, color: surface.textMuted),
                                   ),
                                 ],
                               ),
@@ -458,18 +482,18 @@ class _StaffPerformanceTabState extends State<StaffPerformanceTab> {
                         width: double.infinity,
                         padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF0FDF4),
+                          color: isDark ? const Color(0xFF064E3B).withOpacity(0.35) : const Color(0xFFF0FDF4),
                           borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: const Color(0xFFBBF7D0)),
+                          border: Border.all(color: isDark ? const Color(0xFF10B981).withOpacity(0.4) : const Color(0xFFBBF7D0)),
                         ),
                         child: Row(
                           children: [
-                            const Icon(Icons.check_circle_outline, color: Color(0xFF16A34A), size: 22),
+                            Icon(Icons.check_circle_outline, color: isDark ? const Color(0xFF34D399) : const Color(0xFF16A34A), size: 22),
                             const SizedBox(width: 10),
                             Expanded(
                               child: Text(
                                 '当前在册工位均处于空闲状态，随时可为新到店顾客接单排钟！',
-                                style: TextStyle(fontSize: 12, color: Colors.green.shade800),
+                                style: TextStyle(fontSize: 12, color: isDark ? const Color(0xFFA7F3D0) : Colors.green.shade800),
                               ),
                             ),
                           ],
@@ -565,12 +589,13 @@ class _StaffPerformanceTabState extends State<StaffPerformanceTab> {
   }
 
   Widget _buildMetricCard(String title, String value, IconData icon, Color color, String subtitle) {
+    final surface = context.appSurface;
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: surface.surface,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.border.withOpacity(0.6)),
+        border: Border.all(color: surface.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -578,14 +603,25 @@ class _StaffPerformanceTabState extends State<StaffPerformanceTab> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(title, style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+              Expanded(child: Text(title, style: TextStyle(fontSize: 11, color: surface.textSecondary), overflow: TextOverflow.ellipsis)),
+              const SizedBox(width: 4),
               Icon(icon, size: 16, color: color),
             ],
           ),
           const SizedBox(height: 6),
-          Text(value, style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: color)),
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+              color: color,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
           const SizedBox(height: 4),
-          Text(subtitle, style: const TextStyle(fontSize: 10, color: AppColors.textMuted)),
+          Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10, color: surface.textMuted)),
         ],
       ),
     );

@@ -51,6 +51,8 @@ public class StoreSpaceController {
     private final MerchantRegisterAppService merchantRegisterAppService;
     private final ServiceSessionRepository sessionRepository;
     private final EmployeeRepository employeeRepository;
+    private final com.seahorse.store.application.service.ServiceSessionAppService sessionAppService;
+    private final com.seahorse.store.infrastructure.repository.ProductRepository productRepository;
     private final ObjectMapper objectMapper;
 
     @Operation(summary = "获取当前门店所有空间包厢/工位列表 (带实时状态)")
@@ -132,6 +134,7 @@ public class StoreSpaceController {
         String storeId = TenantContext.getStoreId();
         int idx = 1;
         for (ServiceSpace s : spaces) {
+            s.setId(null);
             if (!TenantContext.isPlatformAdmin() || s.getTenantId() == null || s.getTenantId().trim().isEmpty()) {
                 s.setTenantId(tenantId != null && !tenantId.trim().isEmpty() ? tenantId : "T001");
             }
@@ -163,11 +166,12 @@ public class StoreSpaceController {
     @Operation(summary = "删除指定包厢/台位 (防误删拦截服务中)")
     @DeleteMapping("/{id}")
     public ApiResponse<String> deleteSpace(@PathVariable("id") Long id) {
+        TenantContext.assertTenantAdmin();
         ServiceSpace space = spaceRepository.findById(id)
-                .orElseThrow(() -> new ServiceException("包厢/空间不存在"));
+                .orElseThrow(() -> new ServiceException(404, "包厢/空间不存在"));
         TenantContext.assertTenantAccess(space.getTenantId());
         if (space.getStatus() == SpaceStatus.OCCUPIED) {
-            throw new ServiceException("该包厢当前正处于在场服务中，请先买单结算或转台后再删除！");
+            throw new ServiceException(409, "该包厢当前正处于在场服务中，请先买单结算或转台后再删除！");
         }
         spaceRepository.deleteById(id);
         return ApiResponse.success("删除成功", "OK");
@@ -176,11 +180,12 @@ public class StoreSpaceController {
     @Operation(summary = "快速切换包厢/台位状态 (如置为维修停用或恢复空闲)")
     @PostMapping("/{id}/status")
     public ApiResponse<ServiceSpace> updateStatus(@PathVariable("id") Long id, @RequestParam("status") SpaceStatus status) {
+        TenantContext.assertStaffOperator();
         ServiceSpace space = spaceRepository.findById(id)
-                .orElseThrow(() -> new ServiceException("包厢/空间不存在"));
+                .orElseThrow(() -> new ServiceException(404, "包厢/空间不存在"));
         TenantContext.assertTenantAccess(space.getTenantId());
         if (space.getStatus() == SpaceStatus.OCCUPIED && status != SpaceStatus.OCCUPIED) {
-            throw new ServiceException("该包厢当前有顾客在场服务中，不可直接强制修改状态！");
+            throw new ServiceException(409, "该包厢当前有顾客在场服务中，不可直接强制修改状态！");
         }
         space.setStatus(status);
         return ApiResponse.success("状态更新成功", spaceRepository.save(space));
@@ -188,14 +193,28 @@ public class StoreSpaceController {
 
     @Operation(summary = "翻台/清台复位 (将已买单待清理 DIRTY 空间重置为 IDLE 空闲并结束在场服务会话)")
     @PostMapping("/{id}/reset")
+    @org.springframework.transaction.annotation.Transactional(rollbackFor = Exception.class)
     public ApiResponse<String> resetSpace(@PathVariable("id") Long id) {
+        TenantContext.assertStaffOperator();
         ServiceSpace space = spaceRepository.findById(id)
-                .orElseThrow(() -> new ServiceException("包厢/空间不存在"));
+                .orElseThrow(() -> new ServiceException(404, "包厢/空间不存在"));
         TenantContext.assertTenantAccess(space.getTenantId());
+
+        // 防止误操作直接清台销毁尚未买单结算的在场消费会话
+        List<SessionStatus> unpaidStatuses = Arrays.asList(
+                SessionStatus.OCCUPIED_ORDERING, SessionStatus.SERVING, SessionStatus.SETTLING);
+        List<ServiceSession> unpaidSessions = sessionRepository.findBySpaceIdAndStatusIn(id, unpaidStatuses);
+        if (space.getStatus() == SpaceStatus.OCCUPIED && !unpaidSessions.isEmpty()) {
+            boolean hasUnpaidItems = unpaidSessions.stream()
+                    .anyMatch(s -> s.getPayableAmount() != null && s.getPayableAmount().compareTo(java.math.BigDecimal.ZERO) > 0);
+            if (hasUnpaidItems) {
+                throw new ServiceException(409, "该包厢仍有未结账消费账单，请先前往收银台结算后再清台复位！");
+            }
+        }
+
         space.releaseToIdle();
         spaceRepository.save(space);
 
-        // 关闭该空间下所有未完成的会话，彻底清除活跃列表中的占位记录
         List<SessionStatus> activeStatuses = Arrays.asList(
                 SessionStatus.OCCUPIED_ORDERING, SessionStatus.SERVING, SessionStatus.SETTLING, SessionStatus.SETTLED_WAIT_CLEAN);
         List<ServiceSession> activeSessions = sessionRepository.findBySpaceIdAndStatusIn(id, activeStatuses);
@@ -682,6 +701,160 @@ public class StoreSpaceController {
 
         publishOrderNotification(req);
         return ApiResponse.success("订单播报已发布", req);
+    }
+
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class QrOrderItemReq {
+        private Long productId;
+        private Integer quantity;
+        private String modifiers;
+    }
+
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class QrOrderRequest {
+        private String storeId;
+        private Long spaceId;
+        private String spaceCode;
+        private String customerName;
+        private String customerPhone;
+        private Integer guestCount;
+        private String notes;
+        private List<QrOrderItemReq> items;
+    }
+
+    @Operation(summary = "顾客扫码桌台/包厢自助点单（小程序与扫码H5通用，严格基于服务端商品价格核算）")
+    @PostMapping("/qr-order")
+    @org.springframework.transaction.annotation.Transactional(rollbackFor = Exception.class)
+    public ApiResponse<Map<String, Object>> submitQrOrder(@RequestBody QrOrderRequest req) {
+        if (req == null || req.getItems() == null || req.getItems().isEmpty()) {
+            throw new ServiceException(400, "请选择至少一项商品或服务后再提交下单");
+        }
+        ServiceSpace space = null;
+        if (req.getSpaceId() != null) {
+            space = spaceRepository.findById(req.getSpaceId()).orElse(null);
+        }
+        if (space == null && req.getStoreId() != null && !req.getStoreId().trim().isEmpty()
+                && req.getSpaceCode() != null && !req.getSpaceCode().trim().isEmpty()) {
+            space = spaceRepository.findByStoreIdAndSpaceCode(req.getStoreId().trim(), req.getSpaceCode().trim()).orElse(null);
+        }
+        if (space == null) {
+            throw new ServiceException(404, "未找到对应的桌台或包厢信息，请重新扫描桌贴二维码");
+        }
+        if (space.getStatus() == SpaceStatus.MAINTENANCE) {
+            throw new ServiceException(409, "当前桌台/包厢维护中，暂不支持自助点单");
+        }
+        if (req.getStoreId() != null && !req.getStoreId().trim().isEmpty()
+                && space.getStoreId() != null && !space.getStoreId().equalsIgnoreCase(req.getStoreId().trim())) {
+            throw new ServiceException(400, "桌台与门店信息不匹配，请重新扫码");
+        }
+
+        // 在空间所属租户上下文内安全执行自助开台与加单，结束后还原原上下文
+        TenantContext.TenantInfo prevCtx = TenantContext.get();
+        try {
+            TenantContext.set(TenantContext.TenantInfo.builder()
+                    .tenantId(space.getTenantId())
+                    .storeId(space.getStoreId())
+                    .username(req.getCustomerPhone() != null && !req.getCustomerPhone().trim().isEmpty() ? req.getCustomerPhone().trim() : "qr_guest")
+                    .role("QR_GUEST")
+                    .authenticated(false)
+                    .build());
+
+            ServiceSession session = null;
+            if (space.getCurrentSessionId() != null) {
+                ServiceSession existing = sessionRepository.findById(space.getCurrentSessionId()).orElse(null);
+                if (existing != null
+                        && existing.getStatus() != SessionStatus.CLOSED
+                        && existing.getStatus() != SessionStatus.SETTLED_WAIT_CLEAN) {
+                    session = existing;
+                }
+            }
+            if (session == null) {
+                if (space.getStatus() == SpaceStatus.DIRTY) {
+                    space.releaseToIdle();
+                    spaceRepository.save(space);
+                }
+                session = sessionAppService.openSession(com.seahorse.store.application.dto.session.OpenSessionCommand.builder()
+                        .spaceId(space.getId())
+                        .customerName(req.getCustomerName() != null && !req.getCustomerName().trim().isEmpty() ? req.getCustomerName().trim() : "扫码自助顾客")
+                        .customerPhone(req.getCustomerPhone())
+                        .guestCount(req.getGuestCount() != null && req.getGuestCount() > 0 ? req.getGuestCount() : 1)
+                        .notes(req.getNotes())
+                        .build());
+            }
+
+            List<com.seahorse.store.application.dto.session.AppendItemsCommand.AppendItemParam> params = new ArrayList<>();
+            List<String> orderedNames = new ArrayList<>();
+            BigDecimal qrOrderAmount = BigDecimal.ZERO;
+            for (QrOrderItemReq it : req.getItems()) {
+                if (it == null || it.getProductId() == null) continue;
+                int qty = it.getQuantity() != null && it.getQuantity() > 0 ? Math.min(99, it.getQuantity()) : 1;
+                com.seahorse.store.domain.product.model.Product prod = productRepository.findById(it.getProductId())
+                        .orElseThrow(() -> new ServiceException(404, "商品不存在或已下架"));
+                if (prod.getTenantId() != null && space.getTenantId() != null
+                        && !prod.getTenantId().equalsIgnoreCase(space.getTenantId())) {
+                    throw new ServiceException(403, "所选商品不属于当前门店");
+                }
+                orderedNames.add(prod.getName() + (qty > 1 ? " x" + qty : ""));
+                BigDecimal unitPrice = prod.getPrice() != null ? prod.getPrice() : BigDecimal.ZERO;
+                qrOrderAmount = qrOrderAmount.add(unitPrice.multiply(BigDecimal.valueOf(qty)));
+                params.add(com.seahorse.store.application.dto.session.AppendItemsCommand.AppendItemParam.builder()
+                        .productId(prod.getId())
+                        .quantity(qty)
+                        .modifiers(it.getModifiers() != null ? it.getModifiers() : req.getNotes())
+                        .build());
+            }
+            if (params.isEmpty()) {
+                throw new ServiceException(400, "有效下单品项不能为空");
+            }
+
+            var detail = sessionAppService.appendItems(com.seahorse.store.application.dto.session.AppendItemsCommand.builder()
+                    .sessionId(session.getId())
+                    .operatorName(req.getCustomerName() != null && !req.getCustomerName().trim().isEmpty() ? req.getCustomerName().trim() : "顾客扫码下单")
+                    .operatorType("CUSTOMER_QR")
+                    .items(params)
+                    .build());
+
+            String summary = String.join("、", orderedNames);
+            String nowStr = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss").format(LocalDateTime.now());
+            String spaceDesc = (space.getSpaceName() != null ? space.getSpaceName() : "包厢")
+                    + (space.getSpaceCode() != null ? " (" + space.getSpaceCode() + ")" : "");
+            publishOrderNotification(OrderNotificationEvent.builder()
+                    .id("ORD_" + System.currentTimeMillis() + "_" + (int) (Math.random() * 900 + 100))
+                    .spaceId(space.getId())
+                    .spaceCode(space.getSpaceCode())
+                    .spaceName(space.getSpaceName())
+                    .storeId(space.getStoreId())
+                    .tenantId(space.getTenantId())
+                    .itemsCount(params.size())
+                    .totalAmount(qrOrderAmount)
+                    .itemNames(orderedNames)
+                    .itemNamesSummary(summary)
+                    .broadcastText(String.format("请注意，%s顾客扫码新下单：%s，共%d项，请及时服务出餐！", spaceDesc, summary, params.size()))
+                    .createTime(nowStr)
+                    .status("PENDING")
+                    .build());
+
+            Map<String, Object> data = new LinkedHashMap<>();
+            data.put("sessionId", session.getId());
+            data.put("sessionNo", session.getSessionNo());
+            data.put("spaceId", space.getId());
+            data.put("spaceCode", space.getSpaceCode());
+            data.put("spaceName", space.getSpaceName());
+            data.put("totalAmount", detail.getSession().getTotalAmount());
+            data.put("payableAmount", detail.getSession().getPayableAmount());
+            data.put("itemsCount", params.size());
+            return ApiResponse.success("下单成功，后厨与前台已收到您的点单！", data);
+        } finally {
+            if (prevCtx != null) {
+                TenantContext.set(prevCtx);
+            } else {
+                TenantContext.clear();
+            }
+        }
     }
 
     @Operation(summary = "查询门店新订单播报通知列表")

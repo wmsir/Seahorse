@@ -11,13 +11,16 @@ class AuthProvider extends ChangeNotifier {
   bool _isLoggedIn = false;
   bool get isLoggedIn => _isLoggedIn;
 
+  int? _userId;
+  int? get userId => _userId;
+
   String _username = '';
   String get username => _username;
 
   String _realName = '';
   String get realName => _realName;
 
-  String _role = 'STORE_MANAGER';
+  String _role = '';
   String get role => _role;
 
   AuthProvider() {
@@ -26,6 +29,7 @@ class AuthProvider extends ChangeNotifier {
 
   void checkLoginStatus() {
     _isLoggedIn = _authService.isLoggedIn();
+    _userId = int.tryParse(LocalStorage.getString('seahorse_user_id') ?? '');
     _username = LocalStorage.getString('seahorse_user') ?? '';
     _realName = LocalStorage.getString('seahorse_real_name') ?? (_username.contains('admin') ? '系统超级管理员' : '店长');
     _role = LocalStorage.getString('seahorse_role') ?? (_username.contains('admin') ? 'SUPER_ADMIN' : 'STORE_MANAGER');
@@ -44,10 +48,14 @@ class AuthProvider extends ChangeNotifier {
     _isLoading = false;
 
     if (result['success'] == true) {
+      final data = result['data'] as Map<String, dynamic>? ?? const {};
       _isLoggedIn = true;
+      _userId = data['userId'] is num
+          ? (data['userId'] as num).toInt()
+          : int.tryParse(data['userId']?.toString() ?? '');
       _username = username;
-      _realName = result['data']['realName'] ?? username;
-      _role = result['data']['role'] ?? 'STORE_MANAGER';
+      _realName = data['realName']?.toString() ?? username;
+      _role = data['role']?.toString() ?? 'STORE_MANAGER';
       notifyListeners();
       return true;
     }
@@ -60,8 +68,11 @@ class AuthProvider extends ChangeNotifier {
   Future<void> logout() async {
     await _authService.logout();
     _isLoggedIn = false;
+    _userId = null;
     _username = '';
     _realName = '';
+    _role = '';
+    _errorMessage = null;
     notifyListeners();
   }
 }

@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants/constants.dart';
 import '../../core/network/api_client.dart';
+import '../../core/storage/local_storage.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/utils/app_feedback.dart';
 import '../../providers/member_provider.dart';
 import '../../providers/store_provider.dart';
@@ -33,6 +35,7 @@ class _MemberCreateDialogState extends State<MemberCreateDialog> {
   }
 
   void _loadStoreChargeOptions() async {
+    if ((LocalStorage.getString('seahorse_token') ?? '').isEmpty) return;
     try {
       final store = context.read<StoreProvider>();
       final sId = store.currentStoreId;
@@ -118,8 +121,30 @@ class _MemberCreateDialogState extends State<MemberCreateDialog> {
     }
   }
 
+  static const List<String> _supportedLevels = [
+    '普卡会员',
+    '荣耀银卡',
+    '黄金VIP卡',
+    'VIP尊享卡',
+    '至尊白金卡',
+    '黑钻至尊卡',
+  ];
+
+  String _normalizeLevel(String raw) {
+    final v = raw.trim();
+    if (_supportedLevels.contains(v)) return v;
+    if (v.contains('DIAMOND') || v.contains('黑钻') || v.contains('钻')) return '黑钻至尊卡';
+    if (v.contains('PLATINUM') || v.contains('白金') || v.contains('铂金')) return '至尊白金卡';
+    if (v == 'VIP' || v.contains('VIP尊享') || v.contains('尊享')) return 'VIP尊享卡';
+    if (v.contains('GOLD') || v.contains('黄金') || v.contains('金')) return '黄金VIP卡';
+    if (v.contains('SILVER') || v.contains('银')) return '荣耀银卡';
+    return '普卡会员';
+  }
+
   @override
   Widget build(BuildContext context) {
+    final surface = context.appSurface;
+    final isDark = context.isDarkTheme;
     return Dialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Padding(
@@ -132,7 +157,7 @@ class _MemberCreateDialogState extends State<MemberCreateDialog> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text('👤 新建会员建档', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                  Text('新建会员建档', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: surface.textPrimary)),
                   IconButton(
                     icon: const Icon(Icons.close),
                     onPressed: _isSubmitting ? null : () => Navigator.pop(context),
@@ -156,28 +181,33 @@ class _MemberCreateDialogState extends State<MemberCreateDialog> {
 
               Row(
                 children: [
-                  const Text('性别：', style: TextStyle(fontSize: 14)),
+                  Text('性别：', style: TextStyle(fontSize: 14, color: surface.textPrimary)),
                   Radio<String>(
                     value: 'MALE',
                     groupValue: _gender,
                     onChanged: (val) => setState(() => _gender = val!),
                   ),
-                  const Text('男士'),
+                  Text('男士', style: TextStyle(color: surface.textPrimary)),
                   Radio<String>(
                     value: 'FEMALE',
                     groupValue: _gender,
                     onChanged: (val) => setState(() => _gender = val!),
                   ),
-                  const Text('女士'),
+                  Text('女士', style: TextStyle(color: surface.textPrimary)),
                 ],
               ),
               if (_chargeOptions.isNotEmpty) ...[
                 const SizedBox(height: 12),
-                const Row(
+                Row(
                   children: [
-                    Icon(Icons.card_membership, size: 16, color: Color(0xFF2563EB)),
-                    SizedBox(width: 4),
-                    Text('本店首充方案 (点击直接选用并联动等级)', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: Color(0xFF1E293B))),
+                    const Icon(Icons.card_membership, size: 16, color: AppColors.primary),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Text(
+                        '本店首充方案 (点击直接选用并联动等级)',
+                        style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: surface.textPrimary),
+                      ),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 8),
@@ -186,16 +216,16 @@ class _MemberCreateDialogState extends State<MemberCreateDialog> {
                   runSpacing: 8,
                   children: _chargeOptions.map((opt) {
                     final isSelected = _selectedOptionId == opt['id'];
-                    final title = opt['title'] ?? '方案';
-                    final p = opt['principal'] ?? 0;
-                    final g = opt['gift'] ?? 0;
-                    final lvlName = opt['levelName'] ?? '普卡会员';
+                    final title = opt['title']?.toString() ?? '方案';
+                    final p = (opt['principal'] is num) ? (opt['principal'] as num).toDouble() : (double.tryParse('${opt['principal']}') ?? 0.0);
+                    final g = (opt['gift'] is num) ? (opt['gift'] as num).toDouble() : (double.tryParse('${opt['gift']}') ?? 0.0);
+                    final lvlName = _normalizeLevel(opt['levelName']?.toString() ?? '普卡会员');
                     return InkWell(
                       onTap: () {
                         setState(() {
-                          _selectedOptionId = opt['id'];
-                          _balanceCtrl.text = p.toString();
-                          _giftCtrl.text = g.toString();
+                          _selectedOptionId = opt['id'] is int ? opt['id'] as int : int.tryParse('${opt['id']}');
+                          _balanceCtrl.text = p.toStringAsFixed(p.truncateToDouble() == p ? 0 : 2);
+                          _giftCtrl.text = g.toStringAsFixed(g.truncateToDouble() == g ? 0 : 2);
                           _level = lvlName;
                         });
                       },
@@ -203,9 +233,11 @@ class _MemberCreateDialogState extends State<MemberCreateDialog> {
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                         decoration: BoxDecoration(
-                          color: isSelected ? const Color(0xFFEFF6FF) : const Color(0xFFF8FAFC),
+                          color: isSelected
+                              ? AppColors.primary.withOpacity(isDark ? 0.22 : 0.1)
+                              : surface.surfaceMuted,
                           border: Border.all(
-                            color: isSelected ? const Color(0xFF2563EB) : const Color(0xFFCBD5E1),
+                            color: isSelected ? AppColors.primary : surface.border,
                             width: isSelected ? 1.5 : 1.0,
                           ),
                           borderRadius: BorderRadius.circular(8),
@@ -219,14 +251,14 @@ class _MemberCreateDialogState extends State<MemberCreateDialog> {
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
-                                color: isSelected ? const Color(0xFF1D4ED8) : const Color(0xFF1E293B),
+                                color: isSelected ? (isDark ? AppColors.primaryLight : AppColors.primary) : surface.textPrimary,
                               ),
                             ),
                             Text(
                               p > 0 ? '充￥$p 赠￥$g · $lvlName' : '免费开卡 · $lvlName',
                               style: TextStyle(
                                 fontSize: 10.5,
-                                color: isSelected ? const Color(0xFF2563EB) : const Color(0xFF64748B),
+                                color: isSelected ? (isDark ? AppColors.primaryLight : AppColors.primary) : surface.textSecondary,
                               ),
                             ),
                           ],
@@ -239,7 +271,8 @@ class _MemberCreateDialogState extends State<MemberCreateDialog> {
               const SizedBox(height: 12),
 
               DropdownButtonFormField<String>(
-                value: _level,
+                value: _normalizeLevel(_level),
+                isExpanded: true,
                 decoration: const InputDecoration(labelText: '初始会员等级', prefixIcon: Icon(Icons.stars_outlined)),
                 items: const [
                   DropdownMenuItem(value: '普卡会员', child: Text('普卡会员 (无折扣)')),
@@ -258,19 +291,19 @@ class _MemberCreateDialogState extends State<MemberCreateDialog> {
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF0FDF4),
+                  color: isDark ? const Color(0xFF064E3B).withOpacity(0.35) : const Color(0xFFF0FDF4),
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: const Color(0xFFBBF7D0)),
+                  border: Border.all(color: isDark ? const Color(0xFF10B981).withOpacity(0.4) : const Color(0xFFBBF7D0)),
                 ),
-                child: const Row(
+                child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('💡', style: TextStyle(fontSize: 13)),
-                    SizedBox(width: 6),
+                    Icon(Icons.lightbulb_outline, size: 15, color: isDark ? const Color(0xFF34D399) : const Color(0xFF15803D)),
+                    const SizedBox(width: 6),
                     Expanded(
                       child: Text(
                         '成长晋升：消费每支付1元累积1分，积分达标系统自动平滑升级，永久尊享专属折扣。',
-                        style: TextStyle(fontSize: 11, color: Color(0xFF15803D), height: 1.4),
+                        style: TextStyle(fontSize: 11, color: isDark ? const Color(0xFFA7F3D0) : const Color(0xFF15803D), height: 1.4),
                       ),
                     ),
                   ],
@@ -292,13 +325,13 @@ class _MemberCreateDialogState extends State<MemberCreateDialog> {
               ),
               const SizedBox(height: 14),
 
-              const Text('开卡储值扣减策略 *', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+              Text('开卡储值扣减策略 *', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: surface.textPrimary)),
               const SizedBox(height: 6),
               RadioListTile<String>(
                 contentPadding: EdgeInsets.zero,
                 dense: true,
-                title: const Text('按本金/赠金比例双轨扣减', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                subtitle: const Text('消费时按当前本金与赠送金余额同比例扣除，防赠金套现（推荐）', style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                title: Text('按本金/赠金比例双轨扣减', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: surface.textPrimary)),
+                subtitle: Text('消费时按当前本金与赠送金余额同比例扣除，防赠金套现（推荐）', style: TextStyle(fontSize: 11, color: surface.textSecondary)),
                 value: 'PROPORTIONAL',
                 groupValue: _deductMode,
                 onChanged: (val) => setState(() => _deductMode = val!),
@@ -306,8 +339,8 @@ class _MemberCreateDialogState extends State<MemberCreateDialog> {
               RadioListTile<String>(
                 contentPadding: EdgeInsets.zero,
                 dense: true,
-                title: const Text('优先扣减实充本金', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                subtitle: const Text('消费时优先扣除实充本金，本金扣减完毕后再扣除赠送金', style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                title: Text('优先扣减实充本金', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: surface.textPrimary)),
+                subtitle: Text('消费时优先扣除实充本金，本金扣减完毕后再扣除赠送金', style: TextStyle(fontSize: 11, color: surface.textSecondary)),
                 value: 'PRINCIPAL_FIRST',
                 groupValue: _deductMode,
                 onChanged: (val) => setState(() => _deductMode = val!),

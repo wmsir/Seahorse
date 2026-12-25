@@ -195,7 +195,7 @@ class StaffService {
         payload['defaultCommissionRate'] = payload['commissionRate'];
       }
       final response = await _client.dio.post('/merchant/staff', data: payload);
-      if (response.statusCode == 200 && response.data != null) {
+      if (ApiClient.isSuccess(response) && response.data != null) {
         final raw = response.data;
         final map = (raw is Map && raw.containsKey('data')) ? raw['data'] : raw;
         if (map is Map) {
@@ -237,7 +237,7 @@ class StaffService {
         if (department != null && department.isNotEmpty) 'department': department,
         if (role != null && role.isNotEmpty) 'role': role,
       });
-      return response.statusCode == 200;
+      return ApiClient.isSuccess(response);
     } catch (e) {
       print('StaffService approveStaffAudit error: $e');
       return false;
@@ -252,7 +252,7 @@ class StaffService {
           if (reason != null && reason.isNotEmpty) 'reason': reason,
         },
       );
-      return response.statusCode == 200;
+      return ApiClient.isSuccess(response);
     } catch (e) {
       print('StaffService rejectStaffAudit error: $e');
       return false;

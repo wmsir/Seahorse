@@ -949,8 +949,8 @@ const handleSubFilterChange = (val: string) => {
 const currentHeaderTheme = ref(localStorage.getItem('report_header_theme') || 'modern-slate')
 
 const headerThemes = [
-  { key: 'modern-slate', name: '现代极简 (推荐)', bg: '#f8fafc', color: '#334155', border: '1px solid #e2e8f0' },
-  { key: 'soft-blue', name: '雅致浅蓝 (清新)', bg: '#f0f7ff', color: '#1e40af', border: '1px solid #dbeafe' },
+  { key: 'modern-slate', name: '现代极简 (推荐)', bg: 'var(--fwpt-bg-surface-subtle, #f8fafc)', color: 'var(--fwpt-text-secondary, #334155)', border: '1px solid var(--fwpt-border-subtle, #e2e8f0)' },
+  { key: 'soft-blue', name: '雅致浅蓝 (清新)', bg: 'var(--report-soft-blue-bg, #f0f7ff)', color: 'var(--report-soft-blue-color, #1e40af)', border: '1px solid var(--report-soft-blue-border, #dbeafe)' },
   { key: 'business-navy', name: '商务深色 (沉稳)', bg: '#1e293b', color: '#ffffff', border: '1px solid #334155' },
   { key: 'pure-blue', name: '经典纯蓝 (原版)', bg: '#1890ff', color: '#ffffff', border: 'none' }
 ]
@@ -1347,5 +1347,27 @@ const confirmSendCoupon = () => {
   justify-content: flex-end;
   margin-top: 16px;
   padding-top: 8px;
+}
+
+:global(html.dark) .report-table-wrapper {
+  --report-soft-blue-bg: rgba(30, 64, 175, 0.24);
+  --report-soft-blue-color: #93c5fd;
+  --report-soft-blue-border: rgba(59, 130, 246, 0.35);
+}
+
+:global(html.dark) .report-table-wrapper :deep(.el-table) {
+  border-color: var(--fwpt-border-subtle, #334155);
+}
+
+:global(html.dark) .secondary-tabs-bar {
+  border-bottom-color: var(--fwpt-border-subtle, #334155);
+}
+
+:global(html.dark) .sec-tab {
+  color: var(--fwpt-text-secondary, #cbd5e1);
+}
+
+:global(html.dark) .income-text {
+  color: #60a5fa;
 }
 </style>

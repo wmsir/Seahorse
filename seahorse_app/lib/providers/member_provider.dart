@@ -133,4 +133,15 @@ class MemberProvider extends ChangeNotifier {
     }
     return ok;
   }
+
+  void reset() {
+    _loadRequestSeq++;
+    _service.clearCache();
+    _members = [];
+    _searchQuery = '';
+    _currentStoreId = null;
+    _currentTenantId = null;
+    _isLoading = false;
+    notifyListeners();
+  }
 }

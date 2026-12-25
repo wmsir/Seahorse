@@ -770,7 +770,7 @@
             </div>
           </div>
 
-          <router-view />
+          <router-view :key="storeConfig.currentStoreId || 'default'" />
         </div>
       </el-main>
     </el-container>
@@ -1437,7 +1437,7 @@ import {
   getStoreNoticesApi
 } from '../api'
 import { ElMessage, ElMessageBox, ElNotification, ElButton } from 'element-plus'
-import { isPlatformAdminRole, isTenantBossRole } from '../utils/systemConfig'
+import { clearAllSeahorseSessionState, isPlatformAdminRole, isTenantBossRole } from '../utils/systemConfig'
 import { SUPPORTED_LOCALES, currentLocale, setLocale, getLocaleNativeName, t as i18nT } from '../i18n'
 import {
   isWebDark,
@@ -2344,7 +2344,6 @@ const selectAndSwitchStore = async (storeId: string) => {
   }
   await storeConfig.switchStore(storeId)
   ElMessage.success('已切换至门店：' + storeConfig.storeName)
-  router.go(0)
 }
 
 const openCreateStoreModal = () => {
@@ -2690,7 +2689,6 @@ const handleStoreCommand = async (cmd: string) => {
     const storeId = cmd.replace('switch:', '')
     await storeConfig.switchStore(storeId)
     ElMessage.success('已切换至门店：' + storeConfig.storeName)
-    router.go(0)
   } else if (cmd === 'create_store') {
     const hasExistingStores = (storeConfig.stores && storeConfig.stores.length > 0) ||
                               (availableStoresForCurrentUser.value && availableStoresForCurrentUser.value.length > 0)
@@ -2850,16 +2848,8 @@ const handleQuickRoleSwitch = async (roleKey: string) => {
 }
 
 const handleLogout = () => {
-  localStorage.removeItem('seahorse_token')
-  localStorage.removeItem('seahorse_user')
-  localStorage.removeItem('seahorse_role')
+  clearAllSeahorseSessionState()
   localStorage.removeItem('seahorse_permissions')
-  localStorage.removeItem('seahorse_tenant_id')
-  localStorage.removeItem('seahorse_store_id')
-  localStorage.removeItem('seahorse_member_id')
-  localStorage.removeItem('seahorse_user_menu_paths')
-  localStorage.removeItem('seahorse_allowed_stores')
-  localStorage.removeItem('seahorse_staff_id')
   ElMessage.success('已安全退出')
   router.push('/login')
 }

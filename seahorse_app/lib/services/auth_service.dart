@@ -1,5 +1,6 @@
 import 'dart:io' show Platform;
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show kDebugMode;
 import '../core/network/api_client.dart';
 import '../core/storage/local_storage.dart';
 import 'account_manager.dart';
@@ -24,6 +25,7 @@ class AuthService {
       final String device = Platform.isAndroid ? '安卓手机 APP (Android)' : (Platform.isIOS ? '苹果手机 APP (iOS)' : '海马App移动终端');
 
       // 1. 发起远程服务器认证请求 (支持标准 /auth/login)
+      final String previousBaseUrl = _client.baseUrl;
       Response response;
       try {
         response = await _client.dio.post('/auth/login', data: {
@@ -33,7 +35,7 @@ class AuthService {
           'clientDevice': device,
         });
       } on DioException catch (dioErr) {
-        // 如果网络超时或无法连通，尝试云端与本地 8082 开发端口通道自愈重试
+        // 如果网络超时或无法连通，按安全顺序尝试备用通道；仅在真实成功连通后再落盘服务器地址，避免离线时污染用户配置
         final isNetworkErr = dioErr.type == DioExceptionType.connectionTimeout ||
             dioErr.type == DioExceptionType.connectionError ||
             dioErr.type == DioExceptionType.sendTimeout ||
@@ -42,26 +44,29 @@ class AuthService {
           final candidates = <String>[
             'https://fwpt.cn/api',
             'https://fwpt.cn/seahorse/api',
-            if (Platform.isAndroid) 'http://10.0.2.2:8082/api',
-            'http://127.0.0.1:8082/api',
-          ].where((u) => u != _client.baseUrl).toList();
+            if (kDebugMode && Platform.isAndroid) 'http://10.0.2.2:8082/api',
+            if (kDebugMode) 'http://127.0.0.1:8082/api',
+          ].where((u) => u != previousBaseUrl).toList();
           Response? recovered;
+          String? recoveredUrl;
           for (final altUrl in candidates) {
             try {
               _client.updateBaseUrl(altUrl);
-              await LocalStorage.setString('seahorse_server_url', altUrl);
               recovered = await _client.dio.post('/auth/login', data: {
                 'username': username,
                 'password': password,
                 'clientPlatform': platform,
                 'clientDevice': device,
               });
+              recoveredUrl = altUrl;
               break;
             } catch (_) {}
           }
-          if (recovered != null) {
+          if (recovered != null && recoveredUrl != null) {
+            await LocalStorage.setString('seahorse_server_url', recoveredUrl);
             response = recovered;
           } else {
+            _client.updateBaseUrl(previousBaseUrl);
             rethrow;
           }
         } else {
@@ -91,6 +96,10 @@ class AuthService {
         final role = data['role']?.toString() ?? (username.contains('admin') ? 'SUPER_ADMIN' : 'STORE_MANAGER');
         final realName = data['realName']?.toString() ?? data['username']?.toString() ?? username;
         final phone = data['phone']?.toString() ?? username;
+        final rawUserId = data['userId'] ?? data['id'];
+        final int? parsedUserId = rawUserId is num
+            ? rawUserId.toInt()
+            : int.tryParse(rawUserId?.toString() ?? '');
         final storeId = data['storeId']?.toString() ?? '';
         final storeName = data['storeName']?.toString() ?? '';
         final tenantId = data['tenantId']?.toString() ?? '';
@@ -101,6 +110,11 @@ class AuthService {
         await LocalStorage.setString('seahorse_role', role);
         await LocalStorage.setString('seahorse_real_name', realName);
         await LocalStorage.setString('seahorse_phone', phone);
+        if (parsedUserId != null && parsedUserId > 0) {
+          await LocalStorage.setString('seahorse_user_id', parsedUserId.toString());
+        } else {
+          await LocalStorage.remove('seahorse_user_id');
+        }
         if (tenantId.isNotEmpty) {
           await LocalStorage.setString('seahorse_tenant_id', tenantId);
         } else {
@@ -138,6 +152,7 @@ class AuthService {
           'success': true,
           'data': {
             'token': token,
+            'userId': parsedUserId,
             'username': username,
             'realName': realName,
             'role': role,
@@ -182,6 +197,7 @@ class AuthService {
   Future<void> logout() async {
     LeaveService.clearLocalCache();
     await LocalStorage.remove('seahorse_token');
+    await LocalStorage.remove('seahorse_user_id');
     await LocalStorage.remove('seahorse_user');
     await LocalStorage.remove('seahorse_role');
     await LocalStorage.remove('seahorse_real_name');

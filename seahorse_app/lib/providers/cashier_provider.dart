@@ -46,6 +46,9 @@ class CashierProvider extends ChangeNotifier {
   double _discountRate = 1.0;
   double get discountRate => _discountRate;
 
+  double _productDiscountRate = 1.0;
+  double get productDiscountRate => _productDiscountRate;
+
   bool _isLoading = false;
   bool get isLoading => _isLoading;
 
@@ -60,11 +63,19 @@ class CashierProvider extends ChangeNotifier {
     return sumCents;
   }
 
+  /// 与后端 BillingCheckoutAppService 严格对齐：服务类享 serviceDiscount，实物/商品类享 productDiscount
   int get _payableCents {
     final raw = _rawTotalCents;
     if (raw <= 0) return 0;
-    final rate = _discountRate.clamp(0.0, 1.0);
-    return (raw * rate).round();
+    final srvRate = _discountRate.clamp(0.0, 1.0);
+    final prodRate = _productDiscountRate.clamp(0.0, 1.0);
+    int sumCents = 0;
+    for (var item in _cartItems) {
+      final lineCents = _toCents(item.price) * item.quantity;
+      final rate = item.type == 'SERVICE' ? srvRate : prodRate;
+      sumCents += (lineCents * rate).round();
+    }
+    return sumCents.clamp(0, raw);
   }
 
   double get rawTotalAmount => _fromCents(_rawTotalCents);
@@ -123,11 +134,12 @@ class CashierProvider extends ChangeNotifier {
     }
   }
 
-  /// 保存或新建分类至服务端，若为重命名则批量更新关联商品
+  /// 保存或新建分类至服务端，仅在服务端确认成功后同步更新本地状态
   Future<Map<String, dynamic>?> saveCategoryToServer(Map<String, dynamic> data, {String? oldName}) async {
     final saved = await _service.saveCategory(data);
-    final finalName = data['name']?.toString() ?? '';
-    final dynamic finalId = saved?['id'] ?? data['id'];
+    if (saved == null) return null;
+    final finalName = saved['name']?.toString() ?? data['name']?.toString() ?? '';
+    final dynamic finalId = saved['id'] ?? data['id'];
     final categoryItem = {'id': finalId, 'name': finalName, 'available': true};
 
     final existingIdx = _categories.indexWhere((c) =>
@@ -142,7 +154,6 @@ class CashierProvider extends ChangeNotifier {
       _categories.add(categoryItem);
     }
 
-    // 若名称发生变化，同步更新关联商品的分类属性
     if (oldName != null && oldName.isNotEmpty && oldName != finalName) {
       for (int i = 0; i < _products.length; i++) {
         if (_products[i].category == oldName) {
@@ -153,10 +164,10 @@ class CashierProvider extends ChangeNotifier {
       }
     }
     notifyListeners();
-    return saved ?? categoryItem;
+    return categoryItem;
   }
 
-  /// 删除分类并从本地移除
+  /// 删除分类并仅在服务端删除成功后从本地移除
   Future<bool> deleteCategoryFromServer(dynamic id, String categoryName) async {
     bool success = false;
     if (id != null) {
@@ -164,9 +175,10 @@ class CashierProvider extends ChangeNotifier {
     } else {
       success = true;
     }
+    if (!success) return false;
     _categories.removeWhere((c) => (id != null && c['id'] == id) || c['name'] == categoryName);
     notifyListeners();
-    return success;
+    return true;
   }
 
   /// 统计某分类下的在售商品与服务数量
@@ -233,19 +245,17 @@ class CashierProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// 向服务端持久化保存商品
+  /// 向服务端持久化保存商品（禁止服务端失败时假装添加成功）
   Future<ProductModel?> saveProductToServer(ProductModel product) async {
     final saved = await _service.saveProduct(product);
     if (saved != null) {
       addProduct(saved);
       return saved;
-    } else {
-      addProduct(product);
-      return product;
     }
+    return null;
   }
 
-  /// 从服务端删除商品或服务项，并同步移除本地缓存与购物车
+  /// 从服务端删除商品或服务项，仅在服务端成功后同步移除本地缓存与购物车
   Future<bool> deleteProductFromServer(dynamic id, {String? productCode}) async {
     bool success = false;
     if (id != null && id > 0) {
@@ -253,10 +263,11 @@ class CashierProvider extends ChangeNotifier {
     } else {
       success = true;
     }
+    if (!success) return false;
     _products.removeWhere((p) => (id != null && id > 0 && p.id == id) || (productCode != null && productCode.isNotEmpty && p.productCode == productCode));
     _cartItems.removeWhere((item) => (id != null && id > 0 && item.id == id));
     notifyListeners();
-    return success;
+    return true;
   }
 
   void bindSpace({int? spaceId, int? sessionId, String? spaceCode, String? spaceName, String? customerName, String? customerPhone}) {
@@ -297,17 +308,21 @@ class CashierProvider extends ChangeNotifier {
     }
   }
 
-  void setCustomer(String? name, String? phone, {double? discountRate}) {
+  void setCustomer(String? name, String? phone, {double? discountRate, double? productDiscountRate}) {
     _customerName = name;
     _customerPhone = phone;
     if (discountRate != null) {
       _discountRate = discountRate;
+      _productDiscountRate = productDiscountRate ?? discountRate;
+    } else if (productDiscountRate != null) {
+      _productDiscountRate = productDiscountRate;
     }
     notifyListeners();
   }
 
-  void setDiscountRate(double rate) {
+  void setDiscountRate(double rate, {double? productRate}) {
     _discountRate = rate;
+    _productDiscountRate = productRate ?? rate;
     notifyListeners();
   }
 
@@ -320,7 +335,16 @@ class CashierProvider extends ChangeNotifier {
     _customerName = null;
     _customerPhone = null;
     _discountRate = 1.0;
+    _productDiscountRate = 1.0;
     notifyListeners();
+  }
+
+  /// 登出/切账号时彻底清空门店商品、分类与购物车缓存，防止跨租户串味
+  void reset() {
+    _products = [];
+    _categories = [];
+    _isLoading = false;
+    clearCart();
   }
 
   void setCartItemsFromSession(List<OrderLineItem> items) {
@@ -336,6 +360,7 @@ class CashierProvider extends ChangeNotifier {
     String? customerName,
     String? customerPhone,
     String? timeCardNo,
+    int? timeCardSkuId,
   }) async {
     final order = await _service.checkout(
       storeId: storeId,
@@ -347,6 +372,7 @@ class CashierProvider extends ChangeNotifier {
       customerName: customerName ?? _customerName,
       customerPhone: customerPhone ?? _customerPhone,
       timeCardNo: timeCardNo,
+      timeCardSkuId: timeCardSkuId,
       items: List.from(_cartItems),
       totalAmount: rawTotalAmount,
       discountAmount: discountAmount,

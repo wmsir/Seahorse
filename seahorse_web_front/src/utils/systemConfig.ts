@@ -316,6 +316,63 @@ const invokeTauriCommand = async <T = any>(cmd: string, args?: Record<string, an
   }
 }
 
+const invokeTauriCommandStrict = async <T = any>(cmd: string, args?: Record<string, any>): Promise<T | null> => {
+  if (typeof window === 'undefined') return null
+  const w = window as any
+  const invokeFn = w.__TAURI__?.core?.invoke || w.__TAURI_INTERNALS__?.invoke
+  if (typeof invokeFn !== 'function') return null
+  return await invokeFn(cmd, args)
+}
+
+const SESSION_STORAGE_KEYS = [
+  'seahorse_token',
+  'fwpt_token',
+  'seahorse_user',
+  'seahorse_username',
+  'seahorse_real_name',
+  'seahorse_role',
+  'seahorse_tenant_id',
+  'seahorse_tenant_name',
+  'seahorse_store_id',
+  'seahorse_store_name',
+  'seahorse_plan',
+  'seahorse_user_menu_paths',
+  'seahorse_allowed_stores',
+  'seahorse_staff_id',
+  'seahorse_member_id',
+  'seahorse_member_token'
+]
+
+/**
+ * 统一清理所有登录与租户/门店会话缓存（保留外观主题、语言和桌面端服务器地址配置）
+ */
+export const clearAllSeahorseSessionState = (): void => {
+  try {
+    for (const key of SESSION_STORAGE_KEYS) {
+      localStorage.removeItem(key)
+    }
+  } catch (_e) {}
+}
+
+/**
+ * 获取面向顾客扫码/分享的公网 Web Origin（桌面端绝不返回 tauri://localhost）
+ */
+export const getPublicWebOrigin = (): string => {
+  if (!isDesktopTauriEnv() && typeof window !== 'undefined') {
+    const origin = window.location.origin || ''
+    if (/^https?:\/\//i.test(origin) && !/tauri\.localhost/i.test(origin)) {
+      return origin.replace(/\/+$/, '')
+    }
+  }
+  const apiBase = getApiBaseUrl()
+  if (/^https?:\/\//i.test(apiBase)) {
+    try {
+      return new URL(apiBase).origin
+    } catch (_e) {}
+  }
+  return 'https://fwpt.cn'
+}
+
 export const initDesktopApiConfig = async (): Promise<string> => {
   if (!isDesktopTauriEnv()) return '/api'
   try {
@@ -339,11 +396,18 @@ export const initDesktopApiConfig = async (): Promise<string> => {
 }
 
 export const saveDesktopApiBaseUrl = async (apiBaseUrl: string): Promise<string> => {
+  const prevUrl = getApiBaseUrl()
   const normalized = normalizeApiBaseUrl(apiBaseUrl)
+  if (isDesktopTauriEnv()) {
+    await invokeTauriCommandStrict<DesktopConfigPayload>('save_desktop_config', { apiBaseUrl: normalized })
+  }
   try {
     localStorage.setItem(DESKTOP_API_STORAGE_KEY, normalized)
   } catch (_e) {}
-  await invokeTauriCommand<DesktopConfigPayload>('save_desktop_config', { apiBaseUrl: normalized })
+  // 切换至不同后端服务器节点时，立即清空旧节点会话凭据，避免跨节点令牌错乱
+  if (prevUrl !== normalized) {
+    clearAllSeahorseSessionState()
+  }
   return normalized
 }
 

@@ -8,6 +8,7 @@ import '../../../core/utils/app_feedback.dart';
 import '../../../core/utils/platform_info.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../providers/auth_provider.dart';
+import '../../../providers/store_provider.dart';
 import '../../../services/sound_service.dart';
 import '../../login/login_view.dart';
 import 'package:provider/provider.dart';
@@ -521,6 +522,7 @@ class AccountSettingsTab extends StatelessWidget {
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   ),
                   onPressed: () async {
+                    StoreProvider.resetAllSessionState(context);
                     await auth.logout();
                     if (context.mounted) {
                       Navigator.of(context).pushAndRemoveUntil(
@@ -559,6 +561,7 @@ class AccountSettingsTab extends StatelessWidget {
                       ),
                     );
                     if (confirmed != true || !context.mounted) return;
+                    StoreProvider.resetAllSessionState(context);
                     await auth.logout();
                     if (context.mounted) {
                       Navigator.of(context).pushAndRemoveUntil(
